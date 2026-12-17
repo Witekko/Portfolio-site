@@ -1,31 +1,20 @@
 // The stage: one match (MSI 2026 final, game 4) that stays on screen while the story scrolls.
-// Each model layer arrives as a sheet of tracing paper slid over the fight; then a plotter
-// head sweeps across and redraws the scene with the new layer, left to right.
-// The fighters are plain, original mannequins in team colours. Which champion each one is
-// comes from a fixed row of callout cards with the official icon (Riot Data Dragon).
+// Each model layer arrives as a sheet of tracing paper laid over the map; then the front line
+// moves and the ten player tokens follow it along their lanes.
+// The map is the official minimap and the tokens are the official champion icons, both from
+// Riot Data Dragon; the map is only recoloured with a filter to fit the page.
+// Honest encoding: the blue area of the map is exactly the model's chance for the blue team.
 import { MATCHES } from './data.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const W = 1000, GROUND = 452, H = 480, BASE = 2.0;
-const CARD = { y: 6, w: 84, h: 116, icon: 60 }, ICON_URL = 'https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/';
-const COLORS = { blue: '#4d94ff', red: '#f07028' };
+const W = 1000, H = 510;
+const DD = 'https://ddragon.leagueoflegends.com/cdn/16.24.1/img/';
 const ORDER = ['side', 'teams', 'champions', 'counters'];
 const EQ_NAME = { side: 'blue side', teams: 'teams', champions: 'champions', counters: 'counters' };
-const SLIDE = 480, SWEEP = 850; // ms: sheet slides in, then the plotter sweeps
+const SLIDE = 480, MOVE = 950, STAGGER = 45; // ms: sheet is laid on, then the front moves
 
-// Angles in degrees from straight down, positive = towards the enemy.
-const POSES = {
-  idle:   { lean: 3,   fT: 14, fS: 4,   bT: -12, bS: -4,  fU: 40,  fF: 110, bU: -15,  bF: 30 },
-  step:   { lean: 9,   fT: 30, fS: 10,  bT: -22, bS: -8,  fU: 50,  fF: 115, bU: -28,  bF: 18 },
-  strike: { lean: 16,  fT: 32, fS: 12,  bT: -26, bS: -10, fU: 88,  fF: 92,  bU: -35,  bF: -5 },
-  hit:    { lean: -16, fT: 6,  fS: 0,   bT: -20, bS: -8,  fU: 15,  fF: 55,  bU: -45,  bF: -25 },
-  kneel:  { lean: 34,  fT: 12, fS: -96, bT: -8,  bS: -98, fU: 12,  fF: 6,   bU: -4,   bF: 2 },
-  win:    { lean: 0,   fT: 10, fS: 0,   bT: -10, bS: 0,   fU: 160, fF: 172, bU: -160, bF: -172 },
-};
-const L = { thigh: 22, shin: 22, torso: 30, neck: 13, head: 10, upper: 17, fore: 17 };
-const rad = (d) => (d * Math.PI) / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
-const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const fmt = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1);
 
 function el(tag, attrs = {}, parent) {
@@ -35,101 +24,51 @@ function el(tag, attrs = {}, parent) {
   return n;
 }
 
-function skeleton(p, dir) {
-  const down = (o, a, len) => [o[0] + len * Math.sin(rad(a)) * dir, o[1] + len * Math.cos(rad(a))];
-  const reach = (t, s) => L.thigh * Math.cos(rad(t)) + L.shin * Math.cos(rad(s));
-  const hip = [0, -Math.max(reach(p.fT, p.fS), reach(p.bT, p.bS))];
-  const fK = down(hip, p.fT, L.thigh), fFt = down(fK, p.fS, L.shin);
-  const bK = down(hip, p.bT, L.thigh), bFt = down(bK, p.bS, L.shin);
-  const up = (o, len) => [o[0] + len * Math.sin(rad(p.lean)) * dir, o[1] - len * Math.cos(rad(p.lean))];
-  const sh = up(hip, L.torso), head = up(sh, L.neck);
-  const fE = down(sh, p.fU, L.upper), fH = down(fE, p.fF, L.fore);
-  const bE = down(sh, p.bU, L.upper), bH = down(bE, p.bF, L.fore);
-  const P = (a) => a[0].toFixed(1) + ' ' + a[1].toFixed(1);
-  // torso as a tapered shape: wide shoulders, narrower hips
-  const tx = sh[0] - hip[0], ty = sh[1] - hip[1], tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
-  const off = (o, w) => [o[0] + nx * w, o[1] + ny * w];
-  const torso = [off(sh, 9), off(sh, -9), off(hip, -6), off(hip, 6)];
-  return {
-    back: `M${P(bFt)}L${P(bK)}L${P(hip)}M${P(sh)}L${P(bE)}L${P(bH)}`,
-    front: `M${P(fFt)}L${P(fK)}L${P(hip)}`,
-    arm: `M${P(sh)}L${P(fE)}L${P(fH)}`,
-    torso: 'M' + torso.map(P).join('L') + 'Z',
-    head, fH, bH,
-  };
+// ---- geometry ----
+// Worked out on a diamond (blue base left, red base right) and drawn rotated by -45°, which turns it
+// into the usual square map: blue base bottom-left, red base top-right, mid lane on that diagonal.
+const C = [500, 262], RAD = 330;
+const DL = [C[0] - RAD, C[1]], DT = [C[0], C[1] - RAD], DR = [C[0] + RAD, C[1]], DB = [C[0], C[1] + RAD];
+const P = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+const ins = (p, k) => [C[0] + (p[0] - C[0]) * k, C[1] + (p[1] - C[1]) * k];
+const rot = ([x, y]) => { const dx = x - C[0], dy = y - C[1], k = Math.SQRT1_2; return [C[0] + k * (dx + dy), C[1] + k * (dy - dx)]; };
+const L2 = ins(DL, .83), T2 = ins(DT, .83), R2 = ins(DR, .83), B2 = ins(DB, .83); // outer lanes: 8.6% in from the edge
+const LANES = {
+  top: [P(L2, T2, .2), T2, P(T2, R2, .8)],
+  mid: [[DL[0] + 104, C[1]], [DR[0] - 104, C[1]]],
+  bot: [P(L2, B2, .2), B2, P(B2, R2, .8)],
+  jungle: [[DL[0] + 120, C[1] - 40], [C[0] - 130, C[1] - 120], [C[0], C[1] - 150], [C[0] + 130, C[1] - 120], [DR[0] - 120, C[1] - 40]],
+};
+Object.values(LANES).forEach((pts) => {
+  pts.len = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+});
+function along(pts, t) {
+  let d = Math.max(0, Math.min(1, t)) * pts.len;
+  for (let i = 1; i < pts.length; i++) {
+    const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (d <= seg) return P(pts[i - 1], pts[i], d / seg);
+    d -= seg;
+  }
+  return pts[pts.length - 1];
 }
-const mixPose = (a, b, t) => { const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], t); return o; };
-
-class Figure {
-  constructor(svg, side, player, idx) {
-    this.side = side; this.dir = side === 'blue' ? 1 : -1; this.idx = idx;
-    this.value = side === 'blue' ? player.pp : -player.pp; // how much the champion helps its own team
-    this.lead = el('line', { class: 'lead' }, svg);
-    this.g = el('g', { class: 'fig ' + side }, svg);
-    this.body = el('g', {}, this.g);
-    this.backEl = el('path', { class: 'limb back' }, this.body);
-    this.torsoEl = el('path', { class: 'torso' }, this.body);
-    this.frontEl = el('path', { class: 'limb' }, this.body);
-    this.headEl = el('circle', { class: 'head', r: L.head }, this.body);
-    this.armEl = el('path', { class: 'limb' }, this.body);
-    this.handEl = el('circle', { class: 'hand', r: 3.4 }, this.body);
-    // the callout card: a fixed slot in the top row, never animated
-    const slot = side === 'blue' ? idx : 4 - idx;
-    this.cx = (side === 'blue' ? 22 : 538) + slot * 88 + CARD.w / 2;
-    this.card = el('g', { class: 'card ' + side, transform: `translate(${this.cx - CARD.w / 2} ${CARD.y})` }, svg);
-    el('rect', { class: 'card-box', width: CARD.w, height: CARD.h, rx: 3 }, this.card);
-    const img = el('image', { x: (CARD.w - CARD.icon) / 2, y: 8, width: CARD.icon, height: CARD.icon, 'clip-path': 'url(#icon-clip)', preserveAspectRatio: 'xMidYMid slice' }, this.card);
-    img.setAttribute('href', ICON_URL + player.champ.replace(/[^A-Za-z]/g, '') + '.png');
-    el('rect', { class: 'icon-ring', x: (CARD.w - CARD.icon) / 2, y: 8, width: CARD.icon, height: CARD.icon, rx: 8 }, this.card);
-    const name = el('text', { class: 'name', x: CARD.w / 2, y: 86, 'text-anchor': 'middle' }, this.card);
-    name.textContent = player.champ.length > 10 ? player.champ.split(' ')[1] || player.champ : player.champ;
-    const title = el('title', {}, this.card); title.textContent = player.champ;
-    this.score = el('text', { class: 'score', x: CARD.w / 2, y: 107, 'text-anchor': 'middle' }, this.card);
-    this.s = { x: W / 2, y: 0, scale: 1, op: 1, pose: { ...POSES.idle } };
-    this.anim = null;
-  }
-  to(target, dur, delay = 0) {
-    const from = { ...this.s, pose: { ...this.s.pose } };
-    const goal = { ...from, ...target, pose: target.pose ? { ...target.pose } : from.pose };
-    if (dur <= 0 && delay <= 0) { this.s = goal; this.anim = null; this.render(); return; }
-    this.anim = { from, goal, start: performance.now() + delay, dur: Math.max(1, dur) };
-  }
-  tick(now) {
-    if (!this.anim) return false;
-    const { from, goal, start, dur } = this.anim;
-    const t = Math.min(1, Math.max(0, (now - start) / dur)), e = easeOut(t);
-    this.s = { x: lerp(from.x, goal.x, e), y: lerp(from.y, goal.y, e), scale: lerp(from.scale, goal.scale, e), op: lerp(from.op, goal.op, e), pose: mixPose(from.pose, goal.pose, e) };
-    this.render();
-    if (t >= 1) this.anim = null;
-    return true;
-  }
-  render() {
-    const { x, y, scale, op, pose } = this.s;
-    this.g.setAttribute('transform', `translate(${x.toFixed(1)} ${(GROUND + y).toFixed(1)})`);
-    this.body.setAttribute('transform', `scale(${(scale * BASE).toFixed(3)})`);
-    this.body.setAttribute('opacity', op.toFixed(2));
-    const sk = skeleton(pose, this.dir);
-    this.backEl.setAttribute('d', sk.back);
-    this.torsoEl.setAttribute('d', sk.torso);
-    this.frontEl.setAttribute('d', sk.front);
-    this.armEl.setAttribute('d', sk.arm);
-    this.headEl.setAttribute('cx', sk.head[0].toFixed(1)); this.headEl.setAttribute('cy', sk.head[1].toFixed(1));
-    this.handEl.setAttribute('cx', sk.fH[0].toFixed(1)); this.handEl.setAttribute('cy', sk.fH[1].toFixed(1));
-    // leader line from the card to the top of the head
-    const k = scale * BASE, hx = x + sk.head[0] * k, hy = GROUND + y + (sk.head[1] - L.head - 4) * k;
-    this.lead.setAttribute('x1', this.cx); this.lead.setAttribute('y1', CARD.y + CARD.h);
-    this.lead.setAttribute('x2', hx.toFixed(1)); this.lead.setAttribute('y2', hy.toFixed(1));
-    this.lead.setAttribute('opacity', op.toFixed(2));
-  }
+function tAtX(pts, x) { // every lane runs from the blue base to the red base, so x only grows along it
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (along(pts, m)[0] < x) lo = m; else hi = m; }
+  return (lo + hi) / 2;
 }
+const frontX = (f) => DL[0] + (DR[0] - DL[0]) * f;
+// the front position f (0 = blue base, 1 = red base) at which the blue area equals p percent
+const fOf = (p) => { const q = p / 100; return q >= .5 ? 1 - Math.sqrt((1 - q) / 2) : Math.sqrt(q / 2); };
+const SQ = { x: rot(DT)[0], y: rot(DT)[1], s: rot(DR)[0] - rot(DT)[0] }; // the square on screen
+const LANE_OF = { top: 'top', jungle: 'jungle', mid: 'mid', bot: 'bot', support: 'bot' };
 
 export function mountStage(root, reduceMotion) {
   const m = MATCHES[root.dataset.match];
-  let layers = new Set(), mode = 'fight', played = false, timers = [], tweens = [];
-  let shownP = 50;
+  let layers = new Set(), mode = 'map', played = false, timers = [], tweens = [];
+  let shownP = 50, front = 0.5;
   const blueP = () => 50 + ORDER.reduce((s, k) => s + (layers.has(k) ? m.layers[k] : 0), 0);
   const D = (ms) => (reduceMotion() ? 0 : ms);
-  // method sheets written in the page (S-curve, calibration); laid over the fight when the story needs them
+  // method sheets written in the page (S-curve, calibration); laid over the map when the story needs them
   const extra = [...root.querySelectorAll('[data-sheet]')];
   extra.forEach((n) => n.remove());
   const later = (fn, ms) => { if (D(ms) <= 0) fn(); else timers.push(setTimeout(fn, D(ms))); };
@@ -153,7 +92,7 @@ export function mountStage(root, reduceMotion) {
       </div>
       <div class="st-aside" data-sheet="grid"><div class="st-grid" aria-hidden="true"></div><p class="mono st-aside-cap"></p></div>
     </div>
-    <p class="st-legend mono">figure size = team strength · faded card = weak pick · arrow = counters</p>
+    <p class="st-legend mono">blue area = ${m.blue.short}’s chance · faded token = weak pick · arrows = counters</p>
     <div class="st-foot" hidden>
       <p class="st-verdict" aria-live="polite"></p>
       <button type="button" class="st-play">Play the game</button>
@@ -176,29 +115,88 @@ export function mountStage(root, reduceMotion) {
     sheetsEl.appendChild(s); sheets[k] = s;
   });
 
-  // the fight
+  // ---- the map ----
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'st-svg', role: 'img' });
   mainEl.prepend(svg);
-  const clip = el('clipPath', { id: 'icon-clip', clipPathUnits: 'objectBoundingBox' }, el('defs', {}, svg));
-  el('rect', { width: 1, height: 1, rx: 0.13 }, clip);
   const narrow = window.matchMedia('(max-width: 899px)');
-  const fitView = () => svg.setAttribute('viewBox', `0 0 ${W} ${narrow.matches ? GROUND + 14 : H}`);
+  const fitView = () => svg.setAttribute('viewBox', narrow.matches ? `${SQ.x - 14} ${SQ.y - 14} ${SQ.s + 28} ${SQ.s + 28}` : `0 0 ${W} ${H}`);
   fitView(); narrow.addEventListener('change', fitView);
-  el('line', { x1: 20, y1: GROUND + 1, x2: W - 20, y2: GROUND + 1, class: 'ground' }, svg);
-  for (let x = 20; x <= W - 20; x += 40) el('line', { x1: x, y1: GROUND + 1, x2: x - 10, y2: GROUND + 11, class: 'hatch' }, svg);
-  const frontLine = el('line', { y1: CARD.y + CARD.h + 14, y2: GROUND, class: 'front' }, svg);
-  const arrow = el('g', { class: 'counter-arrow', opacity: 0 }, svg);
-  const arrowPath = el('path', {}, arrow), arrowTxt = el('text', { 'text-anchor': 'middle' }, arrow);
-  const dust = el('g', { class: 'dust', opacity: 0 }, svg);
-  for (let i = 0; i < 7; i++) {
-    const a = rad(-90 + (i - 3) * 24);
-    el('line', { x1: 14 * Math.cos(a), y1: 14 * Math.sin(a) - 90, x2: 34 * Math.cos(a), y2: 34 * Math.sin(a) - 90 }, dust);
-  }
-  const figs = [...m.blue.players.map((p, i) => new Figure(svg, 'blue', p, i)), ...m.red.players.map((p, i) => new Figure(svg, 'red', p, i))];
-  // the plotter head that redraws the scene
-  const plotter = el('g', { class: 'plotter', opacity: 0 }, svg);
-  el('line', { x1: 0, y1: CARD.y + CARD.h + 10, x2: 0, y2: GROUND + 12 }, plotter);
-  el('rect', { x: -9, y: CARD.y + CARD.h + 2, width: 18, height: 10, rx: 2 }, plotter);
+  const defs = el('defs', {}, svg);
+  el('circle', { cx: .5, cy: .5, r: .5 }, el('clipPath', { id: 'tok-clip', clipPathUnits: 'objectBoundingBox' }, defs));
+  el('polygon', { points: [DL, DT, DR, DB].map((p) => p.join(',')).join(' ') }, el('clipPath', { id: 'map-clip' }, defs));
+  // recolour: every pixel becomes the page's cream ink, its brightness becomes opacity
+  const ink = el('filter', { id: 'map-ink', 'color-interpolation-filters': 'sRGB' }, defs);
+  el('feColorMatrix', { type: 'matrix', values: '0 0 0 0 .949  0 0 0 0 .925  0 0 0 0 .882  .2126 .7152 .0722 0 0' }, ink);
+  el('feFuncA', { type: 'linear', slope: 1.25, intercept: -0.1 }, el('feComponentTransfer', {}, ink));
+  el('image', { href: DD + 'map/map11.png', x: SQ.x, y: SQ.y, width: SQ.s, height: SQ.s, filter: 'url(#map-ink)', class: 'map-img', preserveAspectRatio: 'none' }, svg);
+
+  const plan = el('g', { transform: `rotate(-45 ${C[0]} ${C[1]})` }, svg);
+  // drawing frame with ruler ticks
+  el('polygon', { points: [ins(DL, 1.05), ins(DT, 1.05), ins(DR, 1.05), ins(DB, 1.05)].map((p) => p.join(',')).join(' '), class: 'map-frame' }, plan);
+  [[DL, DT], [DT, DR], [DR, DB], [DB, DL]].forEach(([a, b]) => {
+    const mid = P(a, b, .5), nx = mid[0] - C[0], ny = mid[1] - C[1], nl = Math.hypot(nx, ny);
+    for (let k = 1; k < 20; k++) {
+      const q = P(a, b, k / 20), len = k % 5 ? 5 : 11;
+      el('line', { x1: q[0], y1: q[1], x2: q[0] + (nx / nl) * len, y2: q[1] + (ny / nl) * len, class: 'map-tick' }, plan);
+    }
+  });
+  el('polygon', { points: [DL, DT, DR, DB].map((p) => p.join(',')).join(' '), class: 'terr-red' }, plan);
+  const terr = el('rect', { x: DL[0], y: DT[1], width: 0, height: DB[1] - DT[1], class: 'terr-blue', 'clip-path': 'url(#map-clip)' }, plan);
+  el('polygon', { points: [DL, DT, DR, DB].map((p) => p.join(',')).join(' '), class: 'map-edge' }, plan);
+  // turrets: three per lane per side
+  const turrets = [];
+  ['top', 'mid', 'bot'].forEach((k) => [0.1, 0.22, 0.36].forEach((t) => {
+    [['blue', t], ['red', 1 - t]].forEach(([side, tt]) => {
+      const [x, y] = along(LANES[k], tt);
+      turrets.push({ side, x, n: el('rect', { x: x - 5, y: y - 5, width: 10, height: 10, class: 'turret' }, plan) });
+    });
+  }));
+  const frontLine = el('line', { y1: DT[1], y2: DB[1], class: 'front', 'clip-path': 'url(#map-clip)' }, plan);
+  const chevG = el('g', { class: 'chevs', opacity: 0 }, plan);
+  const chevs = ['top', 'mid', 'bot'].map(() => el('path', {}, chevG));
+
+  // labels stay upright, outside the rotated plan
+  const S = { bl: [SQ.x, SQ.y + SQ.s], tl: [SQ.x, SQ.y], tr: [SQ.x + SQ.s, SQ.y] };
+  const txt = (x, y, s, a = {}) => { const n = el('text', { x, y, class: 'map-lbl', ...a }, svg); n.textContent = s; return n; };
+  txt(S.bl[0] - 22, S.bl[1] - 4, `${m.blue.short} base ↘`, { 'text-anchor': 'end' });
+  txt(S.tr[0] + 22, S.tr[1] + 10, `↖ ${m.red.short} base`);
+  const midY = (S.tl[1] + S.bl[1]) / 2;
+  txt(S.tl[0] - 22, midY, 'top lane', { 'text-anchor': 'middle', transform: `rotate(-90 ${S.tl[0] - 22} ${midY})` });
+  txt(S.tr[0] + 22, midY, 'bot lane', { 'text-anchor': 'middle', transform: `rotate(90 ${S.tr[0] + 22} ${midY})` });
+  txt(S.bl[0] - 22, S.bl[1] - 22, `blue side ${fmt(m.layers.side)}`, { 'text-anchor': 'end', class: 'map-lbl side-tag' });
+  const ctrTag = txt(0, 0, '', { 'text-anchor': 'middle', class: 'map-lbl ctr-tag' });
+  // the cross that marks the losing base at the end
+  const nexus = { blue: [SQ.x + .12 * SQ.s, SQ.y + .88 * SQ.s], red: [SQ.x + .88 * SQ.s, SQ.y + .12 * SQ.s] };
+  const cross = el('path', { class: 'base-x' }, svg);
+
+  // rosters beside the map: who is who, and the champion score once that sheet is on
+  const roster = {};
+  [['blue', 18, 'start'], ['red', W - 18, 'end']].forEach(([side, x, anchor]) => {
+    const team = m[side], g = el('g', { class: 'roster ' + side }, svg), s = anchor === 'start' ? 1 : -1;
+    el('text', { x, y: 40, class: 'map-lbl team-lbl', 'text-anchor': anchor }, g).textContent = `${team.short} · ${side} side`;
+    roster[side] = team.players.map((p, i) => {
+      const y = 62 + i * 78, row = el('g', { class: 'row' }, g), ix = s > 0 ? x : x - 46;
+      const img = el('image', { x: ix, y, width: 46, height: 46, preserveAspectRatio: 'xMidYMid slice' }, row);
+      img.setAttribute('href', DD + 'champion/' + p.champ.replace(/[^A-Za-z]/g, '') + '.png');
+      el('rect', { x: ix, y, width: 46, height: 46, class: 'row-ring' }, row);
+      el('text', { x: x + s * 56, y: y + 20, class: 'row-name', 'text-anchor': anchor }, row).textContent = p.champ;
+      el('text', { x: x + s * 56, y: y + 38, class: 'map-lbl', 'text-anchor': anchor }, row).textContent = p.role;
+      const sc = el('text', { x: x + s * 208, y: y + 30, class: 'row-sc', 'text-anchor': s > 0 ? 'end' : 'start' }, row);
+      return { row, sc, value: side === 'blue' ? p.pp : -p.pp }; // how much the pick helps its own team
+    });
+  });
+
+  // tokens on the map
+  const toks = [];
+  ['blue', 'red'].forEach((side) => m[side].players.forEach((p, i) => {
+    const g = el('g', { class: 'tok ' + side }, svg);
+    el('circle', { r: 22, class: 'tok-bg' }, g);
+    const img = el('image', { x: -19, y: -19, width: 38, height: 38, 'clip-path': 'url(#tok-clip)' }, g);
+    img.setAttribute('href', DD + 'champion/' + p.champ.replace(/[^A-Za-z]/g, '') + '.png');
+    el('circle', { r: 20, class: 'tok-ring' }, g);
+    el('title', {}, g).textContent = `${m[side].short} ${p.role}: ${p.champ}`;
+    toks.push({ g, side, value: side === 'blue' ? p.pp : -p.pp, lane: LANES[LANE_OF[p.role]], gap: p.role === 'support' ? 72 : 30, f: 0.5, alpha: 1, order: side === 'blue' ? i : i + 0.5 });
+  }));
 
   // 100 close games
   const cells = Array.from({ length: 100 }, (_, i) => {
@@ -207,148 +205,107 @@ export function mountStage(root, reduceMotion) {
     return gridEl.appendChild(c);
   });
 
-  // one animation loop for figures and small tweens
+  // ---- drawing ----
+  function draw() {
+    const fx = frontX(front);
+    terr.setAttribute('width', Math.max(0, fx - DL[0]).toFixed(1));
+    frontLine.setAttribute('x1', fx.toFixed(1)); frontLine.setAttribute('x2', fx.toFixed(1));
+    const toRed = m.layers.counters < 0; // chevrons point at the team that loses the counters
+    ['top', 'mid', 'bot'].forEach((k, i) => {
+      const [x, y] = along(LANES[k], tAtX(LANES[k], fx)), d = toRed ? -1 : 1;
+      chevs[i].setAttribute('d', `M${x - d * 4} ${y - 9} L${x + d * 5} ${y} L${x - d * 4} ${y + 9} M${x - d * 13} ${y - 9} L${x - d * 4} ${y} L${x - d * 13} ${y + 9}`);
+      if (k === 'mid') { const [lx, ly] = rot([x, y + 40]); ctrTag.setAttribute('x', lx.toFixed(1)); ctrTag.setAttribute('y', ly.toFixed(1)); }
+    });
+    toks.forEach((k) => {
+      const t0 = tAtX(k.lane, frontX(k.f)), back = k.gap / k.lane.len;
+      const [x, y] = rot(along(k.lane, k.side === 'blue' ? t0 - back : t0 + back));
+      k.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+      k.g.setAttribute('opacity', k.alpha.toFixed(2));
+    });
+    turrets.forEach((tu) => tu.n.classList.toggle('down', tu.side === 'blue' ? tu.x > fx + 20 : tu.x < fx - 20));
+  }
+
+  // one animation loop for small tweens
   let raf = 0;
   const loop = (now) => {
-    let busy = false;
-    figs.forEach((f) => { if (f.tick(now)) busy = true; });
     tweens = tweens.filter((tw) => {
       const t = Math.min(1, Math.max(0, (now - tw.start) / tw.dur));
       if (now >= tw.start) tw.fn(t);
       return t < 1;
     });
-    if (tweens.length) busy = true;
-    raf = busy ? requestAnimationFrame(loop) : 0;
+    draw();
+    raf = tweens.length ? requestAnimationFrame(loop) : 0;
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
   const tween = (dur, delay, fn) => {
-    if (D(dur) <= 0) { fn(1); return; }
-    tweens.push({ start: performance.now() + delay, dur, fn }); kick();
+    if (D(dur) <= 0) { fn(1); draw(); return; }
+    tweens.push({ start: performance.now() + D(delay), dur, fn }); kick();
   };
 
-  const frontX = (p) => 200 + 6 * p;
-  function targetX(f, p) {
-    const front = frontX(p);
-    const sb = Math.min(84, (front - 50 - 60) / 4), sr = Math.min(84, (W - 60 - front - 50) / 4);
-    return f.side === 'blue' ? front - 50 - (4 - f.idx) * sb : front + 50 + (4 - f.idx) * sr;
-  }
   function showP(p) {
     shownP = p;
     bScore.textContent = `${m.blue.short} ${p.toFixed(1)}%`;
     rScore.textContent = `${m.red.short} ${(100 - p).toFixed(1)}%`;
     fill.style.width = p + '%';
     eqV.textContent = p.toFixed(1) + '%';
-    const fx = frontX(p);
-    frontLine.setAttribute('x1', fx); frontLine.setAttribute('x2', fx);
   }
-  function setScore(f) {
+  function setScores() {
     const champs = layers.has('champions');
-    f.score.textContent = champs ? fmt(f.value) : '';
-    f.score.setAttribute('class', 'score' + (champs && f.value > 0.3 ? ' good ' + f.side : ''));
-    f.card.classList.toggle('weak', champs && f.value < -0.3);
+    ['blue', 'red'].forEach((side) => roster[side].forEach((r) => {
+      r.sc.textContent = champs ? fmt(r.value) : '';
+      r.sc.setAttribute('class', 'row-sc' + (champs && r.value > 0.3 ? ' good' : ''));
+      r.row.classList.toggle('weak', champs && r.value < -0.3);
+    }));
+    toks.forEach((k) => k.g.classList.toggle('weak', champs && k.value < -0.3));
   }
-  function drawArrow(p) {
-    const c = m.layers.counters, front = frontX(p), fromBlue = c > 0, y = 184;
-    const x1 = fromBlue ? front - 170 : front + 170, x2 = fromBlue ? front + 120 : front - 120, h = fromBlue ? -12 : 12;
-    arrowPath.setAttribute('d', `M${x1} ${y} Q${front} ${y - 26} ${x2} ${y} m${h} -7 l${-h} 7 l${h} 6`);
-    arrowTxt.setAttribute('x', front); arrowTxt.setAttribute('y', y + 26);
-    arrowTxt.textContent = `counters ${fmt(Math.abs(c))} for ${fromBlue ? m.blue.short : m.red.short}`;
-    return x1;
+  // move the front (and, a little later each, the tokens) to f
+  function moveFront(f, dur, delay, onTok) {
+    const f0 = front;
+    tween(dur, delay, (t) => { front = lerp(f0, f, easeInOut(t)); });
+    toks.forEach((k) => {
+      const a = k.f;
+      tween(dur, delay + k.order * STAGGER, (t) => { k.f = lerp(a, f, easeInOut(t)); if (onTok) onTok(k, t); });
+    });
   }
 
-  // lay out the scene for the current layers; `added` is a layer that just arrived
+  // lay out the map for the current layers; `added` is a layer that just arrived
   function layout(added) {
-    const p = blueP(), sweep = added && !reduceMotion();
-    const at = (x) => (sweep ? SLIDE + (Math.max(0, x) / W) * SWEEP : 0); // when the plotter passes x
-    const champs = layers.has('champions');
-    const ts = layers.has('teams') ? Math.max(-0.16, Math.min(0.16, m.layers.teams / 60)) : 0;
-
+    const p = blueP(), anim = added && !reduceMotion();
+    const start = anim ? SLIDE : 0;
     ORDER.forEach((k) => {
       sheets[k].classList.toggle('on', layers.has(k));
       if (!layers.has(k)) eqCells[k].classList.remove('on');
-      else if (k === added) later(() => eqCells[k].classList.add('on'), sweep ? SLIDE + SWEEP * 0.7 : 0);
+      else if (k === added) later(() => eqCells[k].classList.add('on'), anim ? SLIDE + MOVE * 0.7 : 0);
       else eqCells[k].classList.add('on');
     });
-
-    figs.forEach((f) => {
-      const scale = 1 + (f.side === 'blue' ? ts : -ts);
-      const goal = { x: targetX(f, p), y: 0, scale, op: champs && f.value < -0.3 ? 0.45 : 1, pose: POSES.idle };
-      const when = at(f.s.x);
-      f.to(goal, D(sweep ? 520 : 450), D(when));
-      later(() => setScore(f), when);
-    });
-
+    svg.classList.toggle('show-side', layers.has('side'));
+    later(() => { setScores(); chevG.setAttribute('opacity', layers.has('counters') ? 1 : 0); svg.classList.toggle('show-ctr', layers.has('counters')); }, start);
+    ctrTag.textContent = `counters ${fmt(Math.abs(m.layers.counters))} for ${m.layers.counters < 0 ? m.red.short : m.blue.short}`;
+    toks.forEach((k) => { k.alpha = 1; });
+    cross.classList.remove('on');
     const from = shownP;
-    if (sweep) {
-      plotter.setAttribute('opacity', 1);
-      plotter.setAttribute('transform', 'translate(20 0)');
-      tween(SWEEP, SLIDE, (t) => {
-        plotter.setAttribute('transform', `translate(${(20 + t * (W - 40)).toFixed(1)} 0)`);
-        showP(lerp(from, p, easeOut(t)));
-        if (t >= 1) plotter.setAttribute('opacity', 0);
-      });
-    } else {
-      plotter.setAttribute('opacity', 0);
-      tween(D(450), 0, (t) => showP(lerp(from, p, easeOut(t))));
-    }
-
-    if (layers.has('counters')) {
-      const x1 = drawArrow(p);
-      if (added === 'counters' && sweep) {
-        const len = arrowPath.getTotalLength();
-        arrowPath.style.strokeDasharray = len; arrowPath.style.strokeDashoffset = len;
-        arrowTxt.style.opacity = 0; arrow.setAttribute('opacity', 1);
-        tween(500, at(Math.min(x1, frontX(p) - 120)), (t) => {
-          arrowPath.style.strokeDashoffset = (len * (1 - easeOut(t))).toFixed(1);
-          arrowTxt.style.opacity = t;
-        });
-      } else {
-        arrowPath.style.strokeDasharray = ''; arrowPath.style.strokeDashoffset = ''; arrowTxt.style.opacity = 1;
-        arrow.setAttribute('opacity', 1);
-      }
-    } else arrow.setAttribute('opacity', 0);
-    dust.setAttribute('opacity', 0);
-
-    svg.setAttribute('aria-label', `${m.blue.name} against ${m.red.name}. With ${layers.size} of 4 layers the model gives ${m.blue.short} ${p.toFixed(1)}%.`);
-    kick();
+    tween(anim ? MOVE : 450, start, (t) => showP(lerp(from, p, easeInOut(t))));
+    moveFront(fOf(p), anim ? MOVE : 450, start);
+    svg.setAttribute('aria-label', `Map of ${m.blue.name} against ${m.red.name}. With ${layers.size} of 4 layers the model gives ${m.blue.short} ${p.toFixed(1)}%, so blue holds that share of the map.`);
   }
 
   function play() {
     played = true; clearTimers();
-    const p = blueP(), front = frontX(p);
-    const winner = m.blueWon ? 'blue' : 'red';
-    const Wn = figs.filter((f) => f.side === winner), Ls = figs.filter((f) => f.side !== winner);
-    const toward = (f, dx) => f.s.x + f.dir * dx;
+    const p = blueP(), winner = m.blueWon ? 'blue' : 'red', loser = m.blueWon ? 'red' : 'blue';
     playBtn.hidden = true;
-    if (reduceMotion()) {
-      Wn.forEach((f) => f.to({ pose: POSES.win }, 0));
-      Ls.forEach((f) => f.to({ pose: POSES.kneel, op: 0.5 }, 0));
-    } else {
-      figs.forEach((f) => f.to({ x: toward(f, 14), pose: POSES.step }, 300));
-      [[Wn, Ls], [Ls, Wn], [Wn, Ls]].forEach(([a, b], k) => {
-        later(() => {
-          a.forEach((f) => f.to({ x: toward(f, 8), pose: POSES.strike }, 180));
-          b.forEach((f) => f.to({ x: toward(f, -10), pose: POSES.hit }, 200));
-          dust.setAttribute('transform', `translate(${front} ${GROUND})`); dust.setAttribute('opacity', 1);
-          later(() => dust.setAttribute('opacity', 0), 220);
-          later(() => { figs.forEach((f) => f.to({ pose: POSES.step }, 180)); kick(); }, 220);
-          kick();
-        }, 320 + k * 420);
-      });
-      later(() => {
-        Ls.forEach((f, i) => f.to({ x: toward(f, -16), pose: POSES.kneel, op: 0.5 }, 500, i * 50));
-        Wn.forEach((f, i) => f.to({ pose: POSES.win }, 450, i * 50));
-        kick();
-      }, 1580);
-    }
+    // the winner pushes along every lane into the other base
+    const end = m.blueWon ? 0.94 : 0.06, dur = reduceMotion() ? 0 : 2600;
+    moveFront(end, dur, 0, (k, t) => { if (k.side === loser) k.alpha = 1 - 0.75 * Math.max(0, (t - 0.55) / 0.45); });
+    const [nx, ny] = nexus[loser];
+    cross.setAttribute('d', `M${nx - 16} ${ny - 16} L${nx + 16} ${ny + 16} M${nx + 16} ${ny - 16} L${nx - 16} ${ny + 16}`);
+    later(() => cross.classList.add('on'), dur + 200);
     later(() => {
-      verdict.innerHTML = `Model: <strong>${m.red.short} ${(100 - p).toFixed(1)}%</strong> · Reality: <strong>${(m.blueWon ? m.blue : m.red).short} won</strong>, and took the series 3–2.`;
+      verdict.innerHTML = `Model: <strong>${m.red.short} ${(100 - p).toFixed(1)}%</strong> · Reality: <strong>${m[winner].short} won</strong>, and took the series 3–2.`;
       playBtn.textContent = 'Replay'; playBtn.hidden = false;
-    }, 1900);
-    kick();
+    }, dur + 300);
   }
   playBtn.addEventListener('click', () => {
-    if (played) { played = false; verdict.textContent = ''; layout(null); later(play, 500); } else play();
+    if (played) { played = false; verdict.textContent = ''; clearTimers(); layout(null); later(play, 600); } else play();
   });
 
   function setGrid(lit) {
@@ -362,7 +319,7 @@ export function mountStage(root, reduceMotion) {
   function setState(state) {
     clearTimers();
     const sheet = state.mode && state.mode !== 'fight' ? state.mode : null;
-    // lay the method sheet on top, the fight drawing is put aside; or the other way round
+    // lay the method sheet on top and put the map aside, or the other way round
     Object.entries(asides).forEach(([k, n]) => n.classList.toggle('on', k === sheet));
     root.classList.toggle('is-aside', !!sheet);
     root.classList.toggle('keep-head', sheet === 'chance');
@@ -374,21 +331,21 @@ export function mountStage(root, reduceMotion) {
       if (sheet === 'chance') { layers = new Set(state.layers); layout(null); }
       return;
     }
-    const fromGrid = mode !== 'fight';
-    mode = 'fight';
-    if (fromGrid) setGrid(false);
+    const fromAside = mode !== 'map';
+    mode = 'map';
+    if (fromAside) setGrid(false);
     const next = new Set(state.layers);
     const added = [...next].filter((k) => !layers.has(k));
     const removed = [...layers].filter((k) => !next.has(k));
     layers = next;
     played = false; verdict.textContent = '';
-    layout(!fromGrid && added.length === 1 && removed.length === 0 ? added[0] : null);
+    layout(!fromAside && added.length === 1 && removed.length === 0 ? added[0] : null);
     playBtn.textContent = 'Play the game';
     foot.hidden = !state.play;
     playBtn.hidden = false;
   }
 
-  figs.forEach((f) => f.to({ x: targetX(f, 50) }, 0));
   showP(50);
+  draw();
   return { setState };
 }

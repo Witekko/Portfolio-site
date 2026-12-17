@@ -1,4 +1,4 @@
-/* LoL Draft Predictor: one story, one fight, layers laid on as tracing paper.
+/* LoL Draft Predictor: one story, one map, layers laid on as tracing paper.
    Palette A (17.12.2026): warmer take on the portfolio colours. */
 :root {
   --bg: #0b1526;
@@ -172,36 +172,43 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .st-view { position: relative; margin-top: 14px; }
 .st-view .chart { margin: 0; }
 .st-svg { width: 100%; height: auto; display: block; overflow: visible; transition: transform .7s var(--ease), opacity .5s; transform-origin: 2% 8%; position: relative; z-index: 1; }
-.st-svg .ground { stroke: var(--ink); stroke-width: 1.5; }
-.st-svg .hatch { stroke: var(--line); stroke-width: 1; }
-.st-svg .front { stroke: rgba(242, 236, 225, .4); stroke-width: 1; stroke-dasharray: 4 5; }
-.st-svg .fig.blue { --c: var(--blue); --c-soft: #1b3a66; }
-.st-svg .fig.red { --c: var(--orange); --c-soft: #5a2a12; }
-.st-svg .limb { fill: none; stroke: var(--c); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
-.st-svg .limb.back { stroke: var(--c-soft); }
-.st-svg .torso { fill: var(--c-soft); stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
-.st-svg .head { fill: var(--c-soft); stroke: var(--c); stroke-width: 2.2; }
-.st-svg .hand { fill: var(--c); }
-.st-svg .lead { stroke: rgba(242, 236, 225, .28); stroke-width: 1; stroke-dasharray: 3 4; }
-.st-svg .card-box { fill: rgba(11, 21, 38, .9); stroke: var(--line); stroke-dasharray: 3 3; }
-.st-svg .card.blue .icon-ring { fill: none; stroke: var(--blue); stroke-width: 2; }
-.st-svg .card.red .icon-ring { fill: none; stroke: var(--orange); stroke-width: 2; }
-.st-svg .card { transition: opacity .4s; }
-.st-svg .card.weak { opacity: .45; }
-.st-svg .name { fill: var(--body); font-size: 14px; }
-.st-svg .score { fill: var(--muted); font-family: var(--mono); font-size: 17px; }
-.st-svg .score.good.blue { fill: var(--blue); }
-.st-svg .score.good.red { fill: var(--orange); }
-.st-svg .counter-arrow { transition: opacity .3s; }
-.st-svg .counter-arrow path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.st-svg .counter-arrow text { fill: var(--accent); font-family: var(--mono); font-size: 18px; }
-.st-svg .dust { transition: opacity .15s; }
-.st-svg .dust line { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
-.st-svg .plotter { transition: opacity .2s; }
-.st-svg .plotter line { stroke: var(--accent); stroke-width: 1.5; }
-.st-svg .plotter rect { fill: var(--accent); }
+.st-svg .map-img { opacity: .34; }
+.st-svg .map-frame { fill: none; stroke: rgba(242, 236, 225, .25); stroke-width: 1; }
+.st-svg .map-tick { stroke: rgba(242, 236, 225, .4); stroke-width: 1; }
+.st-svg .map-edge { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.st-svg .terr-red { fill: rgba(240, 112, 40, .13); }
+.st-svg .terr-blue { fill: rgba(77, 148, 255, .27); }
+.st-svg .front { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; }
+.st-svg .turret { fill: var(--bg); stroke: var(--ink); stroke-width: 1.4; transform-box: fill-box; transform-origin: center; transition: opacity .3s, transform .3s; }
+.st-svg .turret.down { opacity: .18; transform: rotate(45deg) scale(.7); }
+.st-svg .chevs { transition: opacity .4s; }
+.st-svg .chevs path { fill: none; stroke: var(--orange); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.st-svg .map-lbl { font-family: var(--mono); font-size: 12px; fill: var(--muted); letter-spacing: .04em; }
+.st-svg .side-tag { fill: var(--blue); opacity: 0; transition: opacity .4s; }
+.st-svg.show-side .side-tag { opacity: 1; }
+.st-svg .ctr-tag { fill: var(--orange); opacity: 0; transition: opacity .4s; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.st-svg.show-ctr .ctr-tag { opacity: 1; }
+.st-svg .base-x { stroke: var(--orange); stroke-width: 5; stroke-linecap: round; opacity: 0; transition: opacity .4s; }
+.st-svg .base-x.on { opacity: 1; }
+.st-svg .tok-bg { fill: #070b14; }
+.st-svg .tok-ring { fill: none; stroke-width: 3; }
+.st-svg .tok.blue .tok-ring { stroke: var(--blue); }
+.st-svg .tok.red .tok-ring { stroke: var(--orange); }
+.st-svg .tok image, .st-svg .tok-ring { transition: opacity .4s; }
+.st-svg .tok.weak image { opacity: .45; }
+.st-svg .tok.weak .tok-ring { stroke-dasharray: 4 3; }
+.st-svg .roster.blue .team-lbl { fill: var(--blue); }
+.st-svg .roster.red .team-lbl { fill: var(--orange); }
+.st-svg .row { transition: opacity .4s; }
+.st-svg .row.weak { opacity: .5; }
+.st-svg .row-ring { fill: none; stroke-width: 1.5; }
+.st-svg .roster.blue .row-ring { stroke: var(--blue); }
+.st-svg .roster.red .row-ring { stroke: var(--orange); }
+.st-svg .row-name { fill: var(--ink); font-size: 16px; }
+.st-svg .row-sc { font-family: var(--mono); font-size: 16px; fill: var(--muted); }
+.st-svg .row-sc.good { fill: var(--ink); }
 
-/* tracing paper: each sheet slides over the fight, earlier ones show through */
+/* tracing paper: each sheet is laid over the map, earlier ones show through */
 .st-sheets { position: absolute; inset: -6px 0 -4px; pointer-events: none; transition: opacity .5s; }
 .kalka {
   position: absolute; inset: calc(var(--i) * 3px) calc(var(--i) * -3px) calc(var(--i) * -3px) calc(var(--i) * 3px);
@@ -220,7 +227,7 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .st-grid i.this { border-color: var(--accent); }
 .st-grid i.on { background: var(--blue); border-color: var(--blue); }
 .st-grid i.this.on { box-shadow: 0 0 0 2px var(--accent); }
-/* the desk: the fight is one sheet; method sheets are laid over it and the fight is put aside */
+/* the desk: the map is one sheet; method sheets are laid over it and the map is put aside */
 .st-main { position: relative; transition: transform .7s cubic-bezier(.3, .7, .2, 1), opacity .6s, filter .6s; transform-origin: 80% 100%; }
 .is-aside .st-main { transform: translate(58%, 10%) rotate(7deg) scale(.86); opacity: .3; filter: saturate(.4); }
 .st-aside {
@@ -369,10 +376,8 @@ tr.hl td { font-weight: 600; }
   .st-aside { padding: 6px 8px; }
   .st-aside .cap { display: none; }
   .st-verdict { font-size: 14px; }
-  .st-svg { overflow: hidden; }
-  .st-svg .name { display: none; }
-  .st-svg .score { font-size: 26px; }
-  .st-svg .counter-arrow text { font-size: 22px; }
+  .st-svg { overflow: hidden; max-height: 38vh; margin: 0 auto; }
+  .st-svg .map-lbl { font-size: 16px; }
   .step { min-height: 80vh; padding: 8vh 0; }
   .step h3 { font-size: 26px; }
   .sheet-paper { padding: 56px 20px 28px; }

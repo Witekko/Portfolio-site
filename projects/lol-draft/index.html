@@ -72,7 +72,7 @@
     </div>
   </section>
 
-  <!-- the story: text on the left, one fight on the right -->
+  <!-- the story: text on the left, one map on the right -->
   <div class="story wrap">
     <nav class="toc" aria-label="Contents">
       <div class="mono toc-h">the model, step by step</div>
@@ -134,7 +134,7 @@
           <li>swept LYON 3–0 and beat HLE 3–1 three days before the final,</li>
           <li>while HLE needed all five games against LYON the day before the final, losing two of them as clear favourites (67% and 79%).</li>
         </ul>
-        <p>Ratings move after every game, even inside a series: BLG led the final 2–1, and winning game 3 lifted their chance on paper from 58.9% to <strong>62.8%</strong>. Bigger figure = stronger team, so BLG grow and push HLE back. This layer alone gets 66.1% of test games right. <strong>Most games are decided by who is playing.</strong></p>
+        <p>Ratings move after every game, even inside a series: BLG led the final 2–1, and winning game 3 lifted their chance on paper from 58.9% to <strong>62.8%</strong>. On the map, BLG push the front line forward: the blue part is their chance. This layer alone gets 66.1% of test games right. <strong>Most games are decided by who is playing.</strong></p>
         <div class="howto reveal">
           <div class="mono acc">how this sheet is computed</div>
           <div class="eq">chance(blue wins) = <span class="frac"><span>1</span><span>1 + 10<sup>(R<sub>red</sub> − R<sub>blue</sub>) / 400</sup></span></span></div>
@@ -151,7 +151,7 @@
         <div class="mono kicker"><span class="acc">05</span> · sheet 3 · champions</div>
         <h3>Champion strength</h3>
         <p>A champion's strength is how much more often teams win with it than their rating predicted; recent patches count more. In 2026 the strongest picks were Cassiopeia (+3.7 points), Qiyana and Ashe; the weakest were Azir (−4.1), Mel and Pantheon.</p>
-        <p>BLG drafted Mel, K'Sante and Skarner, all weak at the time. HLE had Ashe, Swain and Seraphine. The numbers on their cards add up to −11.6 for BLG: <strong>51.2%</strong>. The edge is almost gone.</p>
+        <p>BLG drafted Mel, K'Sante and Skarner, all weak at the time. HLE had Ashe, Swain and Seraphine. The numbers next to their names add up to −11.6 for BLG: <strong>51.2%</strong>. The edge is almost gone.</p>
         <div class="howto reveal">
           <div class="mono acc">how this sheet is computed</div>
           <div class="eq">strength = <span class="frac"><span>Σ w · (result − expected)</span><span>Σ w + 200</span></span><span class="eq-line">w = 0.5<sup>patch age / 8</sup></span></div>
@@ -184,7 +184,7 @@
           <p>The weights barely move between years: the rating weight was 0.86, 0.87 and 0.85 for models trained at the end of 2024, the end of 2025 and in November 2026. The points on the stage are counted in a fixed order (side, teams, champions, counters); in another order they would differ a little, because the curve is not straight.</p>
         </div>
         
-        <p>The fight drawing is put aside for a moment. On the right, the curve is steepest in the middle. The same push from the draft that cost BLG 11.6 points would cost a 90% favourite about 5. <strong>That is why the draft changes the favourite mostly in near-even games.</strong></p>
+        <p>The map is put aside for a moment. On the right, the curve is steepest in the middle. The same push from the draft that cost BLG 11.6 points would cost a 90% favourite about 5. <strong>That is why the draft changes the favourite mostly in near-even games.</strong></p>
         <a class="more" href="https://github.com/Witekko/lol-draft-predictor#readme">full methodology in the project README ↗</a>
       </div></section>
 
@@ -242,7 +242,7 @@
       <section id="st-verdict" class="step" data-layers="side,teams,champions,counters" data-play="1"><div class="step-in">
         <div class="mono kicker"><span class="acc">11</span> · verdict</div>
         <h3>Back to game 4</h3>
-        <p>All four sheets on. HLE are still the smaller team on the drawing, weaker on paper, but the draft gives them 50.1%: a coin flip that leans the other way from team strength. Play the game.</p>
+        <p>All four sheets on. HLE are still the weaker team on paper, but the draft gives them 50.1%: a coin flip that leans the other way from team strength. Play the game.</p>
         <p>Right 56% of the time also means wrong 44% of the time. This time the draft was right. Six months later, in the Worlds final, it was on BLG's side, and they won the title.</p>
       </div></section>
     </div>
