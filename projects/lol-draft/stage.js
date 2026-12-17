@@ -129,6 +129,9 @@ export function mountStage(root, reduceMotion) {
   let shownP = 50;
   const blueP = () => 50 + ORDER.reduce((s, k) => s + (layers.has(k) ? m.layers[k] : 0), 0);
   const D = (ms) => (reduceMotion() ? 0 : ms);
+  // method sheets written in the page (S-curve, calibration); laid over the fight when the story needs them
+  const extra = [...root.querySelectorAll('[data-sheet]')];
+  extra.forEach((n) => n.remove());
   const later = (fn, ms) => { if (D(ms) <= 0) fn(); else timers.push(setTimeout(fn, D(ms))); };
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; tweens = []; };
 
@@ -145,15 +148,21 @@ export function mountStage(root, reduceMotion) {
       <span class="eq-sum"><b class="eq-v">50.0%</b><i>${m.blue.short}</i></span>
     </div>
     <div class="st-view">
-      <div class="st-sheets" aria-hidden="true"></div>
-      <div class="st-grid" aria-hidden="true"></div>
+      <div class="st-main">
+        <div class="st-sheets" aria-hidden="true"></div>
+      </div>
+      <div class="st-aside" data-sheet="grid"><div class="st-grid" aria-hidden="true"></div><p class="mono st-aside-cap"></p></div>
     </div>
+    <p class="st-legend mono">figure size = team strength · faded card = weak pick · arrow = counters</p>
     <div class="st-foot" hidden>
       <p class="st-verdict" aria-live="polite"></p>
       <button type="button" class="st-play">Play the game</button>
     </div>`;
   const $ = (s) => root.querySelector(s);
-  const view = $('.st-view'), sheetsEl = $('.st-sheets'), gridEl = $('.st-grid');
+  const view = $('.st-view'), mainEl = $('.st-main'), sheetsEl = $('.st-sheets'), gridEl = $('.st-grid');
+  const gridCap = $('.st-aside-cap');
+  extra.forEach((n) => { n.classList.add('st-aside'); view.appendChild(n); });
+  const asides = Object.fromEntries([...view.querySelectorAll('.st-aside')].map((n) => [n.dataset.sheet, n]));
   const bScore = $('.st-b'), rScore = $('.st-r'), fill = $('.st-bar i'), eqV = $('.eq-v');
   const foot = $('.st-foot'), verdict = $('.st-verdict'), playBtn = $('.st-play');
   const eqCells = Object.fromEntries(ORDER.map((k) => [k, root.querySelector(`.eq-t[data-k="${k}"]`)]));
@@ -169,7 +178,7 @@ export function mountStage(root, reduceMotion) {
 
   // the fight
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'st-svg', role: 'img' });
-  view.prepend(svg);
+  mainEl.prepend(svg);
   const clip = el('clipPath', { id: 'icon-clip', clipPathUnits: 'objectBoundingBox' }, el('defs', {}, svg));
   el('rect', { width: 1, height: 1, rx: 0.13 }, clip);
   const narrow = window.matchMedia('(max-width: 899px)');
@@ -352,16 +361,21 @@ export function mountStage(root, reduceMotion) {
   // public: called by the story as it scrolls
   function setState(state) {
     clearTimers();
-    if (state.mode === 'grid') {
-      mode = 'grid';
-      root.classList.add('is-grid');
-      setGrid(!!state.lit);
+    const sheet = state.mode && state.mode !== 'fight' ? state.mode : null;
+    // lay the method sheet on top, the fight drawing is put aside; or the other way round
+    Object.entries(asides).forEach(([k, n]) => n.classList.toggle('on', k === sheet));
+    root.classList.toggle('is-aside', !!sheet);
+    root.classList.toggle('keep-head', sheet === 'chance');
+    if (sheet) {
+      mode = sheet;
+      setGrid(sheet === 'grid' && !!state.lit);
+      gridCap.textContent = state.lit ? '56 of 100 close games won by the draft’s side' : 'game 4 is one of thousands';
       foot.hidden = true;
+      if (sheet === 'chance') { layers = new Set(state.layers); layout(null); }
       return;
     }
-    const fromGrid = mode === 'grid';
+    const fromGrid = mode !== 'fight';
     mode = 'fight';
-    root.classList.remove('is-grid');
     if (fromGrid) setGrid(false);
     const next = new Set(state.layers);
     const added = [...next].filter((k) => !layers.has(k));
