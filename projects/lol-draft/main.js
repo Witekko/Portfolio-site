@@ -58,11 +58,19 @@ document.querySelectorAll('.pick').forEach((btn) => {
 const stageRoot = document.querySelector('.stage');
 const stage = mountStage(stageRoot, reduceMotion);
 const steps = [...document.querySelectorAll('.step')];
+const tocItems = [...document.querySelectorAll('.toc li:not(.end)')];
 let current = null;
 function activate(step) {
   if (step === current) return;
   current = step;
   steps.forEach((s) => s.classList.toggle('active', s === step));
+  const idx = steps.indexOf(step);
+  tocItems.forEach((li, i) => {
+    li.classList.toggle('done', i < idx);
+    li.classList.toggle('current', i === idx);
+    const a = li.querySelector('a');
+    if (i === idx) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
+  });
   const d = step.dataset;
   stage.setState({
     layers: (d.layers || '').split(',').filter(Boolean),
