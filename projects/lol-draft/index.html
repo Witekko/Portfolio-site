@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LoL Draft Predictor — how much does the draft decide? · Witold Korzeniewski</title>
+  <meta name="description" content="An unofficial engineering thesis on 30,066 pro League of Legends games: once team strength is known, how much does the champion draft still change the outcome?">
+  <meta property="og:title" content="LoL Draft Predictor — how much does the draft decide?">
+  <meta property="og:description" content="MSI 2026 final, game 4. Who wins? A build log of a model, with five real games as test runs.">
+  <meta name="theme-color" content="#0b1526">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <a class="skip" href="#s1">Skip to the thesis</a>
+
+  <header class="top">
+    <a href="../../" class="back">← portfolio</a>
+    <span class="mono">project · lol draft predictor</span>
+  </header>
+
+  <div class="layout">
+    <aside class="schema" aria-label="Where you are in the build">
+      <div class="mono schema-title">the model, built in 6 sheets</div>
+      <ol>
+        <li data-step="1"><a href="#s1"><span class="n">01</span> data</a></li>
+        <li data-step="2"><a href="#s2"><span class="n">02</span> team strength</a></li>
+        <li data-step="3"><a href="#s3"><span class="n">03</span> champions</a></li>
+        <li data-step="4"><a href="#s4"><span class="n">04</span> counters</a></li>
+        <li data-step="5"><a href="#s5"><span class="n">05</span> the test</a></li>
+        <li data-step="6"><a href="#s6"><span class="n">06</span> verdict</a></li>
+      </ol>
+      <div class="mono schema-out">→ chance that blue wins</div>
+    </aside>
+
+    <main>
+      <!-- SHEET 0 · the hook -->
+      <section class="sheet hook" id="s0" data-sheet="0" aria-labelledby="hook-h">
+        <div class="mono kicker"><span class="acc">00 / 06</span> · before you read, a test</div>
+        <h1 id="hook-h">MSI 2026 final, game 4. Who wins?</h1>
+        <p class="lead">On paper Bilibili Gaming are the stronger team: <strong>62.8%</strong> before anyone picks a champion. Here are the drafts.</p>
+
+        <div class="teams">
+          <div class="team" data-side="blue">
+            <div class="team-h"><span class="tname blue">BLG</span><span class="mono">blue side</span></div>
+            <ul class="lineup">
+              <li><span class="mono">top</span>K'Sante</li><li><span class="mono">jungle</span>Kindred</li><li><span class="mono">mid</span>Taliyah</li><li><span class="mono">bot</span>Mel</li><li><span class="mono">support</span>Skarner</li>
+            </ul>
+            <button type="button" class="pick" data-pick="blue">BLG wins</button>
+          </div>
+          <div class="team" data-side="red">
+            <div class="team-h"><span class="tname orange">HLE</span><span class="mono">red side</span></div>
+            <ul class="lineup">
+              <li><span class="mono">top</span>Swain</li><li><span class="mono">jungle</span>Trundle</li><li><span class="mono">mid</span>Twisted Fate</li><li><span class="mono">bot</span>Ashe</li><li><span class="mono">support</span>Seraphine</li>
+            </ul>
+            <button type="button" class="pick" data-pick="red">HLE wins</button>
+          </div>
+        </div>
+
+        <div class="hook-bar">
+          <div class="mono hook-bar-l"><span class="blue" id="hook-b">BLG 62.8%</span><span id="hook-lbl">team strength only</span><span class="orange" id="hook-r">HLE 37.2%</span></div>
+          <div class="bar"><i id="hook-fill" style="width:62.8%"></i></div>
+        </div>
+
+        <div class="hook-reveal" id="hook-reveal" hidden>
+          <p class="verdict" id="hook-verdict"></p>
+          <p>The champions took BLG from 62.8% to 49.9%. How can five picks erase a 13-point edge, and how often is that call right? This page is the build log of the model that made it.</p>
+          <a href="#s1" class="mono acc">↓ read the plans</a>
+        </div>
+      </section>
+
+      <!-- SHEET 1 · question and data -->
+      <section class="sheet" id="s1" data-sheet="1" aria-labelledby="s1-h">
+        <div class="tb" aria-hidden="true"><span>sheet</span><b>1 / 6</b><span>data</span></div>
+        <div class="mono kicker">an unofficial engineering thesis · 2026</div>
+        <h2 id="s1-h" class="title">How much does the champion draft decide a professional League of Legends game?</h2>
+        <div class="mono byline">Witold Korzeniewski · 30,066 games · 2024–2026 · not a betting tool</div>
+
+        <div class="abstract reveal">
+          <div class="mono acc">abstract</div>
+          <p>Once team strength is known, the draft adds about one point of accuracy (66.1% → 67.2% on a test set opened once). In near-even league games, where the favourite has at most 55%, the draft flips the favourite in one game in three, and the side it favours wins about 56%, the same in three separate periods.</p>
+        </div>
+
+        <h3>The question</h3>
+        <p>After every upset someone says it: <em>the draft won that game</em>. Picks and bans are the most visible decision a pro team makes. The question here: once we know how strong both teams are, how much does the draft still change the outcome?</p>
+        <div class="rv reveal"><div class="rv-q"><span class="acc">reviewer 2 ›</span> <span class="type">is this even a real question?</span></div><div class="rv-a"><span class="author">author ›</span> <span class="type">fans think so. 30,066 games say: sometimes.</span></div></div>
+
+        <h3>The data</h3>
+        <p>Every pro game from January 2024 to November 2026, about 50 leagues a year (Oracle's Elixir), loaded into DuckDB and modelled in dbt with data-quality tests. One rule holds everywhere: <strong>every feature uses only games played before the match.</strong></p>
+        <figure class="timeline reveal" aria-label="Timeline: history from January 2024, control from July 2025, validation from April 2026, test from September to November 2026">
+          <div class="tl">
+            <div class="tl-seg hist" style="flex:18">history</div>
+            <div class="tl-seg ctrl" style="flex:9">control</div>
+            <div class="tl-seg val" style="flex:5.5">validation</div>
+            <div class="tl-seg test" style="flex:2.6">test</div>
+          </div>
+          <div class="tl-dates mono"><span style="left:0">01.2024</span><span style="left:51.3%">07.2025</span><span style="left:76.9%">04.2026</span><span style="right:0">11.2026</span></div>
+          <div class="stamp mono" aria-hidden="true">opened once</div>
+          <figcaption class="cap">fig. 1.1 · each period is predicted by a model trained only on earlier games · the test set (1,104 games) was opened once</figcaption>
+        </figure>
+      </section>
+
+      <!-- SHEET 2 · team strength -->
+      <section class="sheet" id="s2" data-sheet="2" aria-labelledby="s2-h">
+        <div class="tb" aria-hidden="true"><span>sheet</span><b>2 / 6</b><span>team strength</span></div>
+        <div class="mono kicker"><span class="acc">part 02</span> · who is playing</div>
+        <h2 id="s2-h">Team strength</h2>
+        <p>Each player carries an Elo rating that moves after every game. A team's strength is its five players together, plus a league pyramid: beating a team from a weaker league earns fewer points. Playing on the blue side is worth about 3 points on its own.</p>
+        <p>This alone gets 66.1% of test games right. Before adding anything about champions, it is the bar to beat.</p>
+
+        <div class="test-run">
+          <div class="mono run-h"><span class="acc">test run 1</span> · switch the layers on, then play the game</div>
+          <div class="fight" data-match="p1" data-preset="" data-steps="side,teams,draft"></div>
+          <p class="lesson">Gen.G were so much stronger that the draft barely mattered: three points. <strong>Most games are decided by who is playing.</strong></p>
+        </div>
+      </section>
+
+      <!-- SHEET 3 · champions -->
+      <section class="sheet" id="s3" data-sheet="3" aria-labelledby="s3-h">
+        <div class="tb" aria-hidden="true"><span>sheet</span><b>3 / 6</b><span>champions</span></div>
+        <div class="mono kicker"><span class="acc">part 03</span> · what was picked</div>
+        <h2 id="s3-h">Champion strength</h2>
+        <p>A champion's strength is how much more often teams win with it than their rating predicted. Recent patches count more. In 2026 the strongest picks were Cassiopeia (+3.7 points), Qiyana (+3.5) and Ashe (+3.0); the weakest were Azir (−4.1), Mel (−3.8) and Pantheon (−3.0).</p>
+
+        <div class="test-run">
+          <div class="mono run-h"><span class="acc">test run 2</span> · back to the MSI final</div>
+          <div class="fight" data-match="p2" data-preset="side,teams" data-steps="champions,counters"></div>
+          <p class="lesson">Mel, K'Sante and Skarner were weak picks; Ashe, Swain and Seraphine strong ones. <strong>Now you know why the model flipped the favourite.</strong></p>
+        </div>
+      </section>
+
+      <!-- SHEET 4 · counters -->
+      <section class="sheet" id="s4" data-sheet="4" aria-labelledby="s4-h">
+        <div class="tb" aria-hidden="true"><span>sheet</span><b>4 / 6</b><span>counters</span></div>
+        <div class="mono kicker"><span class="acc">part 04</span> · who beats whom</div>
+        <h2 id="s4-h">Counters</h2>
+        <p>Counters are how champions do against specific enemies: 25 pairs per game, every pick against every enemy pick, measured as surprises left over after team and champion strength. Usually they move the chance by about a point. Sometimes much more.</p>
+
+        <div class="test-run">
+          <div class="mono run-h"><span class="acc">test run 3</span> · Worlds quarterfinal</div>
+          <div class="fight" data-match="p3" data-preset="side,teams,champions" data-steps="counters"></div>
+          <p class="lesson">Team strength had Top Esports slightly ahead. The matchups swung almost six points to Invictus Gaming, and they won. <strong>Counters rarely matter, but they can tip a close game.</strong></p>
+        </div>
+      </section>
+
+      <!-- SHEET 5 · the test -->
+      <section class="sheet" id="s5" data-sheet="5" aria-labelledby="s5-h">
+        <div class="tb" aria-hidden="true"><span>sheet</span><b>5 / 6</b><span>the test</span></div>
+        <div class="mono kicker"><span class="acc">part 05</span> · opened once</div>
+        <h2 id="s5-h">The test</h2>
+        <p>A logistic regression combines the four layers. It was chosen on validation, then run once on the test set.</p>
+        <div class="table-wrap reveal">
+          <table>
+            <thead><tr><th scope="col" style="width:56%">model · test set, 1,104 games</th><th scope="col" style="width:22%" class="num">log-loss</th><th scope="col" style="width:22%" class="num">accuracy</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Same chance for blue</th><td class="num">0.692</td><td class="num">52.5%</td></tr>
+              <tr><th scope="row">Team strength</th><td class="num">0.598</td><td class="num">66.1%</td></tr>
+              <tr class="hl"><th scope="row">Team strength + draft</th><td class="num">0.594</td><td class="num">67.2%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="cap">table 5.1 · overall the draft is a small addition, about 4–6% of the improvement over a coin flip</p>
+
+        <h3>Where the draft matters</h3>
+        <p>Call a league game <em>close</em> when team strength gives the favourite at most 55% (about one in six). There the draft flips the favourite in one game in three, and its side wins about 56%, the same in three periods:</p>
+        <figure class="reveal w1">
+          <svg viewBox="0 0 760 240" role="img" aria-label="Win rate of the draft's side in flipped close games: control 55.8%, validation 55.8%, test 56.1%, all three 55.8%">
+            <g class="grid"><line x1="160" y1="15" x2="160" y2="205"/><line x1="320" y1="15" x2="320" y2="205" class="mid"/><line x1="480" y1="15" x2="480" y2="205"/><line x1="640" y1="15" x2="640" y2="205"/></g>
+            <g class="axis mono"><text x="160" y="228">40%</text><text x="320" y="228">50%</text><text x="480" y="228">60%</text><text x="640" y="228">70%</text></g>
+            <g class="rows"><text x="0" y="49">control</text><text x="0" y="99">validation</text><text x="0" y="149">test</text><text x="0" y="194" class="b">all three</text></g>
+            <g class="ci"><line x1="323.2" y1="45" x2="500.8" y2="45"/><line x1="323.2" y1="95" x2="507.2" y2="95"/><line x1="160" y1="145" x2="667.2" y2="145"/><line x1="353.6" y1="190" x2="478.4" y2="190" class="thick"/></g>
+            <g class="pt"><circle cx="412.8" cy="45" r="7"><title>Control: 55.8% (50.2–61.3%)</title></circle><circle cx="412.8" cy="95" r="7"><title>Validation: 55.8% (50.2–61.7%)</title></circle><circle cx="417.6" cy="145" r="7"><title>Test: 56.1% (40.0–71.7%), 97 games</title></circle><circle cx="412.8" cy="190" r="8"><title>All three: 55.8% (52.1–59.9%)</title></circle></g>
+            <g class="val mono"><text x="512" y="49">55.8%</text><text x="518" y="99">55.8%</text><text x="678" y="149">56.1%</text><text x="490" y="194">55.8%</text></g>
+          </svg>
+          <figcaption class="cap">fig. 5.1 · win rate of the draft's side in flipped close league games · 95% intervals from resampling whole series</figcaption>
+        </figure>
+        <div class="rv reveal"><div class="rv-q"><span class="acc">reviewer 2 ›</span> <span class="type">significant?</span></div><div class="rv-a"><span class="author">author ›</span> <span class="type">without validation: 55.9% (50.5–61.3%). LightGBM agrees: 53.5–55.6%. the test set alone is too small: 1,104 games, about 3,400 needed.</span></div></div>
+
+        <h3>56 out of 100</h3>
+        <p>Picture 100 close games where the draft overturned the favourite.</p>
+        <figure class="grid100 reveal" aria-label="100 squares: 56 lit for games the draft's side won, 44 dim for games it lost">
+          <div class="g100" id="g100"></div>
+          <figcaption class="cap"><span class="key on"></span> the draft's side won · <span class="key"></span> it lost</figcaption>
+        </figure>
+
+        <div class="test-run">
+          <div class="mono run-h"><span class="acc">test run 4</span> · Worlds semifinal</div>
+          <div class="fight" data-match="p4" data-preset="side,teams" data-steps="champions,counters"></div>
+          <p class="lesson">The draft moved the favourite from BLG to T1. BLG won anyway. <strong>Right 56% of the time means wrong 44% of the time. This was one of the 44.</strong></p>
+        </div>
+      </section>
+
+      <!-- SHEET 6 · verdict -->
+      <section class="sheet" id="s6" data-sheet="6" aria-labelledby="s6-h">
+        <div class="tb" aria-hidden="true"><span>sheet</span><b>6 / 6</b><span>verdict</span></div>
+        <div class="mono kicker"><span class="acc">part 06</span> · what it all means</div>
+        <h2 id="s6-h">Verdict</h2>
+
+        <div class="test-run">
+          <div class="mono run-h"><span class="acc">test run 5</span> · Worlds 2026 final</div>
+          <div class="fight" data-match="p5" data-preset="" data-steps="side,teams,champions,counters"></div>
+          <p class="lesson">Six months after the draft cost them the MSI final, it was on BLG's side. They won the game and the title, 3–1.</p>
+        </div>
+
+        <ol class="concl">
+          <li><span class="mono acc">01</span><span>Who is playing decides most games.</span></li>
+          <li><span class="mono acc">02</span><span>In close games the draft often decides who is favourite, and that call holds about 56% of the time.</span></li>
+          <li><span class="mono acc">03</span><span>Next: a live test in the 2027 season, with the plan published before the first game.</span></li>
+        </ol>
+
+        <h3>Ideas that didn't make it</h3>
+        <ul class="bin">
+          <li><s>duos (bot + support, jungle + mid)</s> <span class="mono">nothing beyond single champions</span></li>
+          <li><s>full five-stacks</s> <span class="mono">92% of 2026 lineups were new</span></li>
+          <li><s>blind vs counter pick</s> <span class="mono">±0.3–0.5 points</span></li>
+          <li><s>first pick</s> <span class="mono">flips sign between periods</span></li>
+          <li><s>composition types</s> <span class="mono">under 1 point</span></li>
+        </ul>
+        <p class="cap">examples on this page are international games; every number comes from league games, where the model was tested.</p>
+      </section>
+
+      <section class="statement" aria-labelledby="st-h">
+        <div class="mono acc" id="st-h">author's statement</div>
+        <p>This work was not written for any degree. The questions, the game knowledge, the evaluation rules and the decisions are mine. Most of the code was written by an AI coding assistant (Claude Code) following my instructions.</p>
+        <div class="sig">Witold K.</div>
+      </section>
+
+      <section class="appendix" aria-labelledby="ap-h">
+        <div class="mono" id="ap-h">appendix a · code and tools</div>
+        <p>Python, SQL (DuckDB), dbt, pandas, scikit-learn, Streamlit, pytest. The dashboard runs locally from the repository.</p>
+        <div class="links mono">
+          <a href="https://github.com/Witekko/lol-draft-predictor">↗ code and notebooks</a>
+          <a href="https://github.com/Witekko/lol-draft-predictor#run-it">↗ run the dashboard yourself</a>
+          <a href="https://github.com/Witekko/lol-draft-predictor/blob/main/PODSUMOWANIE.md">↗ full write-up</a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="foot mono">
+    <p>data: Oracle's Elixir · champion names: Riot Games · fan project, not a betting tool</p>
+    <p>LoL Draft Predictor isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+  </footer>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
