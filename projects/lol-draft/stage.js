@@ -76,6 +76,7 @@ export function mountStage(root, reduceMotion) {
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; tweens = []; };
 
   root.innerHTML = `
+    <div class="st-top">
     <div class="st-head">
       <span class="mono">${m.title}</span>
       <span class="mono">chance that ${m.blue.short} wins</span>
@@ -84,8 +85,9 @@ export function mountStage(root, reduceMotion) {
     <div class="bar st-bar"><i></i></div>
     <div class="st-eq" aria-hidden="true">
       <span class="eq-base"><b>50</b><i>start</i></span>
-      ${ORDER.map((k) => `<span class="eq-t" data-k="${k}"><b>${fmt(m.layers[k])}</b><i>${EQ_NAME[k]}</i></span>`).join('')}
+      ${ORDER.map((k) => `<span class="eq-t" data-k="${k}"><b>${fmt(m.layers[k])}</b><i>${EQ_NAME[k]}</i><u class="eq-n mono">${ORDER.indexOf(k) + 1}</u></span>`).join('')}
       <span class="eq-sum"><b class="eq-v">50.0%</b><i>${m.blue.short}</i></span>
+    </div>
     </div>
     <div class="st-view">
       <div class="st-main">
@@ -114,7 +116,7 @@ export function mountStage(root, reduceMotion) {
   ORDER.forEach((k, i) => {
     const s = document.createElement('div');
     s.className = 'kalka'; s.style.setProperty('--i', i);
-    s.innerHTML = `<span class="kn mono">${i + 1} · ${EQ_NAME[k]}</span>`;
+    s.innerHTML = `<span class="kn mono" title="sheet ${i + 1}: ${EQ_NAME[k]}">${i + 1}</span>`;
     sheetsEl.appendChild(s); sheets[k] = s;
   });
 
@@ -123,7 +125,20 @@ export function mountStage(root, reduceMotion) {
   mainEl.prepend(svg);
   const narrow = window.matchMedia('(max-width: 899px)');
   const fitView = () => svg.setAttribute('viewBox', narrow.matches ? `${SQ.x - 14} ${SQ.y - 14} ${SQ.s + 28} ${SQ.s + 28}` : `0 0 ${W} ${H}`);
-  fitView(); narrow.addEventListener('change', fitView);
+  // the tracing paper covers the map square only, so it never hides the rosters or the labels
+  const placeSheets = () => {
+    const w = svg.clientWidth, h = svg.clientHeight;
+    if (!w || !h) return;
+    const [vx, vy, vw, vh] = svg.getAttribute('viewBox').split(' ').map(Number);
+    const s = Math.min(w / vw, h / vh), pad = 8;
+    const ox = (mainEl.clientWidth - w) / 2 + (w - vw * s) / 2, oy = (h - vh * s) / 2;
+    Object.assign(sheetsEl.style, {
+      left: `${ox + (SQ.x - pad - vx) * s}px`, top: `${oy + (SQ.y - pad - vy) * s}px`,
+      width: `${(SQ.s + 2 * pad) * s}px`, height: `${(SQ.s + 2 * pad) * s}px`,
+    });
+  };
+  fitView(); narrow.addEventListener('change', () => { fitView(); placeSheets(); });
+  new ResizeObserver(placeSheets).observe(svg);
   const defs = el('defs', {}, svg);
   el('circle', { cx: .5, cy: .5, r: .5 }, el('clipPath', { id: 'tok-clip', clipPathUnits: 'objectBoundingBox' }, defs));
   el('polygon', { points: [DL, DT, DR, DB].map((p) => p.join(',')).join(' ') }, el('clipPath', { id: 'map-clip' }, defs));
@@ -274,8 +289,10 @@ export function mountStage(root, reduceMotion) {
   function layout(added) {
     const p = blueP(), anim = added && !reduceMotion();
     const start = anim ? SLIDE : 0;
+    const top = [...ORDER].reverse().find((k) => layers.has(k));
     ORDER.forEach((k) => {
       sheets[k].classList.toggle('on', layers.has(k));
+      sheets[k].classList.toggle('top', k === top);
       if (!layers.has(k)) eqCells[k].classList.remove('on');
       else if (k === added) later(() => eqCells[k].classList.add('on'), anim ? SLIDE + MOVE * 0.7 : 0);
       else eqCells[k].classList.add('on');
@@ -285,7 +302,8 @@ export function mountStage(root, reduceMotion) {
     ctrTag.textContent = `‹‹ counters ${fmt(Math.abs(m.layers.counters))} for ${m.layers.counters < 0 ? m.red.short : m.blue.short}`;
     toks.forEach((k) => { k.alpha = 1; });
     cross.classList.remove('on');
-    root.classList.remove('is-playing'); legend.textContent = LEGEND;
+    root.classList.remove('is-playing'); legend.textContent = LEGEND; legend.hidden = false;
+    bScore.classList.remove('won'); rScore.classList.remove('won');
     // the sheet lands: the map underneath gives a little
     if (anim) later(() => { mainEl.classList.remove('thud'); void mainEl.offsetWidth; mainEl.classList.add('thud'); }, SLIDE * 0.75);
     const from = shownP;
@@ -305,8 +323,10 @@ export function mountStage(root, reduceMotion) {
     const tick = (s, html) => { verdict.innerHTML = `<span class="mono st-clock">${clock(s)}</span> ${html}`; };
     playBtn.hidden = true;
     root.classList.add('is-playing');
-    legend.textContent = `during the game the front follows the gold lead · the bar above is still the model’s call`;
-    tick(0, `Before the game the model gives <strong>${m.red.short} ${(100 - p).toFixed(1)}%</strong>. A coin flip.`);
+    legend.textContent = `during the game: front = gold lead · bar = the model’s call`;
+    const before = 50 + m.layers.side + m.layers.teams;   // side and teams only: the call before the draft
+    const fav = (q) => (q >= 50 ? `${m.blue.short} ${q.toFixed(1)}%` : `${m.red.short} ${(100 - q).toFixed(1)}%`);
+    tick(0, `The model’s call: <strong>${fav(p)}</strong>. Before the draft it was ${fav(before)}.`);
     const gf = (gold) => Math.min(0.94, Math.max(0.06, 0.5 + gold / GOLD));
     g.snaps.forEach((sn, i) => later(() => {
       moveFront(gf(sn.gold), STEP * 0.85, 0);
@@ -321,8 +341,16 @@ export function mountStage(root, reduceMotion) {
     cross.setAttribute('d', `M${nx - 16} ${ny - 16} L${nx + 16} ${ny + 16} M${nx + 16} ${ny - 16} L${nx - 16} ${ny + 16}`);
     later(() => cross.classList.add('on'), at + LAST + 200);
     later(() => {
-      verdict.innerHTML = `Model: <strong>${m.red.short} ${(100 - p).toFixed(1)}%</strong> · Reality: <strong>${m[winner].short} won</strong> in ${clock(g.length)}, and took the series 3–2.`
-        + `<span class="mono st-recap">${m.blue.short}–${m.red.short} · kills ${pair(e.kills)} · towers ${pair(e.towers)} · dragons ${pair(e.dragons)} · barons ${pair(e.barons)}. The draft was a coin flip; the game was not.</span>`;
+      const cls = (q) => (q >= 50 ? 'blue' : 'orange');
+      const draftRight = (p >= 50) === m.blueWon, teamsRight = (before >= 50) === m.blueWon;
+      verdict.innerHTML = `<span class="st-tally">`
+        + `<span><i class="mono">before the draft</i><b class="${cls(before)}">${fav(before)}</b><em class="mono">${teamsRight ? 'right' : 'wrong'}</em></span>`
+        + `<span><i class="mono">with the draft</i><b class="${cls(p)}">${fav(p)}</b><em class="mono">${draftRight ? 'right, by a hair' : 'wrong'}</em></span>`
+        + `<span><i class="mono">result · ${clock(g.length)}</i><b class="${winner === 'blue' ? 'blue' : 'orange'}">${m[winner].short} won</b><em class="mono">series 3–2</em></span>`
+        + `</span><span class="st-recap">The draft swung ${Math.abs(m.layers.champions + m.layers.counters).toFixed(1)} points and flipped the call; the team weaker on paper won. `
+        + `<span class="mono">kills ${pair(e.kills)} · towers ${pair(e.towers)} · dragons ${pair(e.dragons)} · barons ${pair(e.barons)}</span></span>`;
+      (m.blueWon ? bScore : rScore).classList.add('won');
+      legend.hidden = true;   // the tally explains the end; keeps the stage within a laptop screen
       playBtn.textContent = 'Replay'; playBtn.hidden = false;
     }, at + LAST + 500);
   }

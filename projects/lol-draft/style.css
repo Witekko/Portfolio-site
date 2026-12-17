@@ -160,6 +160,10 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 /* the model as a sum, filled in sheet by sheet */
 .st-eq { display: grid; grid-template-columns: .8fr repeat(4, 1fr) 1.1fr; gap: 6px; font-variant-numeric: tabular-nums; }
 .st-eq > span { border: 1px dashed var(--line); padding: 4px 8px 3px; display: flex; flex-direction: column; min-width: 0; }
+/* the sheet number, the same chip as the tab on the sheet over the map */
+.st-eq > span { position: relative; }
+.eq-n { position: absolute; top: -1px; right: -1px; width: 16px; height: 15px; font-size: 10px; line-height: 15px; text-align: center; text-decoration: none; color: var(--muted); border: 1px solid var(--line); }
+.eq-t.on .eq-n { color: var(--ink); border-color: rgba(242, 236, 225, .4); background: #16243a; }
 .st-eq b { font-family: var(--mono); font-size: 15px; font-weight: 500; color: var(--ink); }
 .st-eq i { font-style: normal; font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eq-t b { opacity: 0; transform: scale(1.6); transform-origin: left center; transition: opacity .25s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
@@ -169,7 +173,9 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .eq-sum { border-style: solid !important; border-color: var(--accent) !important; }
 .eq-sum b { color: var(--blue); }
 
-.st-view { position: relative; margin-top: 26px; perspective: 1400px; }
+.st-view { position: relative; margin-top: 18px; perspective: 1400px; }
+/* the head sits above the map, so a map pushed aside slides under it */
+.st-top { position: relative; z-index: 4; background: #0b1526; }
 .st-view .chart { margin: 0; }
 .st-svg { width: 100%; height: auto; display: block; overflow: visible; transition: transform .7s var(--ease), opacity .5s; transform-origin: 2% 8%; position: relative; z-index: 1; }
 .st-svg .map-img { opacity: .34; }
@@ -209,27 +215,41 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .st-svg .row-sc.good { fill: var(--ink); }
 
 /* tracing paper: each sheet is laid over the map, earlier ones show through */
-.st-sheets { position: absolute; inset: -6px 0 -4px; pointer-events: none; transition: opacity .5s; perspective: 1400px; }
+.st-sheets { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .5s; perspective: 1400px; }
+/* tracing paper over the map square; each new sheet sits 3px up and left of the one below */
 .kalka {
-  position: absolute; inset: calc(var(--i) * 3px) calc(var(--i) * -3px) calc(var(--i) * -3px) calc(var(--i) * 3px);
-  border: 1px solid rgba(242, 236, 225, .24); background: rgba(242, 236, 225, .04);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, .2);
-  opacity: 0; transform-origin: 50% 0; transition: opacity .3s;
+  position: absolute; top: calc(var(--i) * -3px); left: calc(var(--i) * -3px); right: calc(var(--i) * 3px); bottom: calc(var(--i) * 3px);
+  border: 1px solid rgba(242, 236, 225, .28); background: rgba(242, 236, 225, .045);
+  box-shadow: 0 30px 40px rgba(0, 0, 0, .45);
+  opacity: 0; transform-origin: 50% 0; transform: translateY(-4%) rotateX(55deg) scale(1.02);
+  /* taking a sheet off is quick */
+  transition: transform .22s cubic-bezier(.23, 1, .32, 1), opacity .18s, box-shadow .22s;
 }
-/* laid like a page: held by its top edge, the free edge lowered onto the desk, a small settle */
-.kalka.on { opacity: 1; animation: lay-page .56s cubic-bezier(.3, .6, .25, 1) both; }
-@keyframes lay-page {
-  0% { opacity: 0; transform: translateY(-5%) rotateX(58deg) scale(1.03); box-shadow: 0 40px 50px rgba(0, 0, 0, .5); }
-  30% { opacity: 1; }
-  78% { transform: translateY(0) rotateX(-2deg) scale(1); box-shadow: 0 3px 6px rgba(0, 0, 0, .3); }
-  100% { transform: none; box-shadow: 0 2px 4px rgba(0, 0, 0, .2); }
+/* laid like a page: held by its top edge, the free edge lowered onto the map */
+.kalka.on {
+  opacity: 1; transform: none; box-shadow: 0 2px 4px rgba(0, 0, 0, .25);
+  transition: transform .5s cubic-bezier(.23, 1, .32, 1), opacity .2s, box-shadow .5s;
 }
 .st-main.thud { animation: thud .32s ease-out; }
 @keyframes thud { 0% { transform: scale(1); } 35% { transform: scale(.992); } 100% { transform: scale(1); } }
-/* each sheet has a small tab on its top edge, like index tabs on a stack of paper */
-.kalka .kn { position: absolute; top: -15px; left: calc(var(--i) * 104px - 1px); height: 15px; padding: 0 8px; font-size: 10px; line-height: 15px; color: var(--muted); letter-spacing: .04em; white-space: nowrap; border: 1px solid rgba(242, 236, 225, .24); border-bottom: 0; background: rgba(242, 236, 225, .04); }
+/* each sheet has a numbered tab on its top edge, side by side like index tabs; the row above names them */
+.kalka .kn {
+  position: absolute; top: -19px; left: calc(var(--i) * 26px - 1px); width: 22px; height: 19px;
+  font-size: 12px; line-height: 18px; text-align: center; color: var(--ink);
+  background: #16243a; border: 1px solid rgba(242, 236, 225, .4); border-bottom: 0;
+}
+.kalka.top .kn { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 .st-clock { color: var(--accent); margin-right: 6px; }
-.st-recap { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.st-recap { display: block; margin-top: 8px; font-size: 14px; color: var(--body); }
+.st-recap .mono { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+/* the verdict: three calls side by side, so who won and who was backed can't be mixed up */
+.st-tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.st-tally > span { display: flex; flex-direction: column; border: 1px solid var(--line); padding: 5px 9px 4px; min-width: 0; }
+.st-tally > span:last-child { border-color: rgba(242, 236, 225, .5); }
+.st-tally i, .st-tally em { font-style: normal; font-size: 10px; color: var(--muted); letter-spacing: .04em; }
+.st-tally b { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.st-tally .blue { color: var(--blue); } .st-tally .orange { color: var(--orange); }
+.st-score .won::after { content: ' ✓ won'; font-family: var(--mono); font-size: 13px; color: var(--ink); }
 
 /* 100 close games */
 .st-grid { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 5px; align-content: center; }
@@ -240,7 +260,7 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 /* the desk: the map is one sheet; method sheets are laid over it and the map is put aside */
 .st-main { position: relative; transition: transform .7s cubic-bezier(.3, .7, .2, 1), opacity .6s, filter .6s; transform-origin: 50% 50%; }
 /* the map is slid away up and to the side, like a sheet pushed to the back of the desk */
-.is-aside .st-main { transform: translate(34%, -30%) rotate(-6deg) scale(.78); opacity: .3; filter: saturate(.4); }
+.is-aside .st-main { transform: translate(26%, -22%) rotate(-5deg) scale(.8); opacity: .35; filter: saturate(.4); }
 .is-aside .st-main.thud { animation: none; }
 .st-aside {
   position: absolute; inset: 0; z-index: 3; margin: 0; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center;
@@ -248,7 +268,7 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
   opacity: 0; pointer-events: none; transform-origin: 50% 0; transform: translateY(-6%) rotateX(50deg) scale(1.03);
   transition: transform .45s cubic-bezier(.4, 0, .6, 1), opacity .3s, box-shadow .45s;
 }
-.st-aside.on { opacity: 1; pointer-events: auto; transform: none; box-shadow: 0 4px 10px rgba(0, 0, 0, .3); animation: lay-page .6s cubic-bezier(.3, .6, .25, 1) .15s both; }
+.st-aside.on { opacity: 1; pointer-events: auto; transform: none; box-shadow: 0 4px 10px rgba(0, 0, 0, .3); transition: transform .5s cubic-bezier(.23, 1, .32, 1) .15s, opacity .2s .15s, box-shadow .5s .15s; }
 .st-aside .cap { margin-top: 6px; }
 .st-aside svg { flex: 1 1 0; min-height: 0; width: 100%; height: 0; }
 .st-aside .st-grid { flex: none; }
@@ -382,7 +402,9 @@ tr.hl td { font-weight: 600; }
   .st-eq { gap: 3px; }
   .st-eq > span { padding: 2px 4px; }
   .st-eq b { font-size: 12px; }
-  .st-eq i { display: none; }
+  .st-eq i, .eq-n { display: none; }
+  .st-tally > span { padding: 4px 6px 3px; }
+  .st-tally b { font-size: 14px; }
   .st-view { margin-top: 6px; }
   .kalka .kn { display: none; }
   .st-legend { display: none; }
