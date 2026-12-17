@@ -83,9 +83,11 @@
         <li class="sheet"><a href="#st-teams"><span class="n">04</span><span class="l">team strength<small>sheet 2</small></span></a></li>
         <li class="sheet"><a href="#st-champions"><span class="n">05</span><span class="l">champions<small>sheet 3</small></span></a></li>
         <li class="sheet"><a href="#st-counters"><span class="n">06</span><span class="l">counters<small>sheet 4</small></span></a></li>
-        <li><a href="#st-test"><span class="n">07</span><span class="l">the test</span></a></li>
-        <li><a href="#st-56"><span class="n">08</span><span class="l">56 out of 100</span></a></li>
-        <li><a href="#st-verdict"><span class="n">09</span><span class="l">verdict</span></a></li>
+        <li><a href="#st-chance"><span class="n">07</span><span class="l">sheets → chance</span></a></li>
+        <li><a href="#st-check"><span class="n">08</span><span class="l">honest check</span></a></li>
+        <li><a href="#st-test"><span class="n">09</span><span class="l">the test</span></a></li>
+        <li><a href="#st-56"><span class="n">10</span><span class="l">56 out of 100</span></a></li>
+        <li><a href="#st-verdict"><span class="n">11</span><span class="l">verdict</span></a></li>
         <li class="end"><a href="#after-h"><span class="n">→</span><span class="l">what it means</span></a></li>
       </ol>
     </nav>
@@ -127,26 +129,101 @@
         <h3>Team strength</h3>
         <p>Each player carries an Elo rating that moves after every game. A team's strength is its five players together, plus a league pyramid: beating a team from a weaker league earns fewer points.</p>
         <p>BLG were the stronger team, so they grow and push: <strong>62.8%</strong>. This layer alone gets 66.1% of test games right. <strong>Most games are decided by who is playing.</strong></p>
+        <div class="howto reveal">
+          <div class="mono acc">how this sheet is computed</div>
+          <p class="eq">chance(blue beats red) = 1 / (1 + 10<sup>(R<sub>red</sub> − R<sub>blue</sub>) / 400</sup>)</p>
+          <ul>
+            <li>Every player has an Elo rating. After each game it moves by K × (result − expected chance), with K = 32. Newcomers move faster: three times as much in their first game, and the extra part halves every 10 games.</li>
+            <li>A newcomer starts at the current average of their home league, minus 125 points.</li>
+            <li>Team strength is the average of the five players plus the strength of their league. Leagues start on a pyramid, 200 points per division, and then learn only from games between leagues.</li>
+            <li>The same sheet also knows how many pro games the players have.</li>
+          </ul>
+        </div>
       </div></section>
 
       <section id="st-champions" class="step" data-layers="side,teams,champions"><div class="step-in">
         <div class="mono kicker"><span class="acc">05</span> · sheet 3 · champions</div>
         <h3>Champion strength</h3>
         <p>A champion's strength is how much more often teams win with it than their rating predicted; recent patches count more. In 2026 the strongest picks were Cassiopeia (+3.7 points), Qiyana and Ashe; the weakest were Azir (−4.1), Mel and Pantheon.</p>
-        <p>BLG drafted Mel, K'Sante and Skarner, all weak at the time. HLE had Ashe, Swain and Seraphine. The numbers over their heads add up to −11.6 for BLG: <strong>51.2%</strong>. The edge is almost gone.</p>
+        <p>BLG drafted Mel, K'Sante and Skarner, all weak at the time. HLE had Ashe, Swain and Seraphine. The numbers on their cards add up to −11.6 for BLG: <strong>51.2%</strong>. The edge is almost gone.</p>
+        <div class="howto reveal">
+          <div class="mono acc">how this sheet is computed</div>
+          <p class="eq">strength = Σ w · (result − expected) / (Σ w + 200),   w = 0.5<sup>patch age / 8</sup></p>
+          <ul>
+            <li><em>Expected</em> comes from the team ratings, so a champion that only strong teams pick gets no credit for their wins.</li>
+            <li>Old patches fade: a game from 8 patches ago counts half.</li>
+            <li>The +200 adds 200 average games to every champion. One with 20 games stays near zero; one with 2,000 games speaks for itself.</li>
+            <li>Only games played before the match count, in time order.</li>
+          </ul>
+        </div>
       </div></section>
 
       <section id="st-counters" class="step" data-layers="side,teams,champions,counters"><div class="step-in">
         <div class="mono kicker"><span class="acc">06</span> · sheet 4 · counters</div>
         <h3>Counters</h3>
         <p>Counters are how champions do against specific enemies: 25 pairs per game, every pick against every enemy pick. They usually move the chance by about a point. Here they gave HLE 1.3 more: <strong>49.9%</strong>. The favourite has flipped.</p>
+        <div class="howto reveal">
+          <div class="mono acc">how this sheet is computed</div>
+          <p>The same recipe as champions, for each of the 25 pairs. Pairs are rare, so old games never fade, and every pair starts with the same 200 average games.</p>
+        </div>
         <div class="rv reveal"><div><span class="acc">reviewer 2 ›</span> <span class="type">n = 1. seriously?</span></div><div class="rv-a"><span class="author">author ›</span> <span class="type">fair. now the other 30,065.</span></div></div>
       </div></section>
 
+      <section id="st-chance" class="step" data-layers="side,teams,champions,counters"><div class="step-in">
+        <div class="mono kicker"><span class="acc">07</span> · from sheets to a chance</div>
+        <h3>How the sheets add up</h3>
+        <p>A logistic regression adds the sheets as log-odds, each with a weight learned from past games, and an S-curve turns the sum into a chance:</p>
+        <div class="howto">
+          <p class="eq">chance = 1 / (1 + e<sup>−(w₁·teams + w₂·experience + w₃·champions + w₄·counters)</sup>)</p>
+          <p>The weights barely move between years: the rating weight was 0.86, 0.87 and 0.85 for models trained at the end of 2024, the end of 2025 and in November 2026. The points on the stage are counted in a fixed order (side, teams, champions, counters); in another order they would differ a little, because the curve is not straight.</p>
+        </div>
+        <figure class="chart reveal">
+          <svg viewBox="0 0 420 215" role="img" aria-label="S-shaped curve from score to chance. The same push from the draft costs 11.6 points near 50% and about 5.2 points for a 90% favourite.">
+            <line class="ax" x1="40" y1="190" x2="400" y2="190"/><line class="ax" x1="40" y1="14" x2="40" y2="190"/>
+            <line class="ref" x1="40" y1="102.0" x2="400" y2="102.0"/>
+            <text class="ax-t" x="34" y="18.0" text-anchor="end">100%</text><text class="ax-t" x="34" y="106.0" text-anchor="end">50%</text><text class="ax-t" x="34" y="194.0" text-anchor="end">0%</text>
+            <text class="ax-t" x="220" y="208" text-anchor="middle">sum of the sheets (log-odds) →</text>
+            <polyline class="curve" points="40.0,186.8 44.5,186.5 49.0,186.1 53.5,185.8 58.0,185.3 62.5,184.8 67.0,184.3 71.5,183.7 76.0,183.1 80.5,182.4 85.0,181.7 89.5,180.8 94.0,179.9 98.5,178.9 103.0,177.8 107.5,176.6 112.0,175.4 116.5,174.0 121.0,172.4 125.5,170.8 130.0,169.0 134.5,167.1 139.0,165.0 143.5,162.8 148.0,160.4 152.5,157.9 157.0,155.2 161.5,152.3 166.0,149.3 170.5,146.0 175.0,142.7 179.5,139.1 184.0,135.4 188.5,131.6 193.0,127.6 197.5,123.6 202.0,119.4 206.5,115.1 211.0,110.8 215.5,106.4 220.0,102.0 224.5,97.6 229.0,93.2 233.5,88.9 238.0,84.6 242.5,80.4 247.0,76.4 251.5,72.4 256.0,68.6 260.5,64.9 265.0,61.3 269.5,58.0 274.0,54.7 278.5,51.7 283.0,48.8 287.5,46.1 292.0,43.6 296.5,41.2 301.0,39.0 305.5,36.9 310.0,35.0 314.5,33.2 319.0,31.6 323.5,30.0 328.0,28.6 332.5,27.4 337.0,26.2 341.5,25.1 346.0,24.1 350.5,23.2 355.0,22.3 359.5,21.6 364.0,20.9 368.5,20.3 373.0,19.7 377.5,19.2 382.0,18.7 386.5,18.2 391.0,17.9 395.5,17.5 400.0,17.2"/>
+            <polyline class="push" points="243.6,79.5 241.8,81.1 240.0,82.8 238.2,84.4 236.4,86.1 234.6,87.8 232.9,89.5 231.1,91.2 229.3,92.9 227.5,94.7 225.7,96.4 223.9,98.1 222.2,99.9"/><polyline class="push" points="318.9,31.6 317.1,32.2 315.3,32.9 313.5,33.6 311.7,34.3 310.0,35.0 308.2,35.7 306.4,36.5 304.6,37.3 302.8,38.1 301.0,38.9 299.3,39.8 297.5,40.7"/>
+            <text class="push-t" x="253.6" y="93.7">game 4: 62.8% → 51.2%</text>
+            <text class="push-t" x="310.9" y="40.9" text-anchor="end">same push at 90%: → 84.8%</text>
+          </svg>
+          <figcaption class="cap">fig. 2 · the same push from the champions, at two points of the curve</figcaption>
+        </figure>
+        <p>The curve is steepest in the middle. The same push from the draft that cost BLG 11.6 points would cost a 90% favourite about 5. <strong>That is why the draft changes the favourite mostly in near-even games.</strong></p>
+        <a class="more" href="https://github.com/Witekko/lol-draft-predictor#readme">full methodology in the project README ↗</a>
+      </div></section>
+
+      <section id="st-check" class="step" data-mode="grid"><div class="step-in">
+        <div class="mono kicker"><span class="acc">08</span> · an honest check</div>
+        <h3>An honest check</h3>
+        <p>Three rules keep the numbers honest:</p>
+        <ol class="rules">
+          <li><strong>Point in time.</strong> Every feature uses only games played before the match.</li>
+          <li><strong>Walk forward.</strong> Each period is predicted by a model trained only on earlier games (fig. 1).</li>
+          <li><strong>One look.</strong> The test set was opened once, after the evaluation plan was written. Nothing in the model changed afterwards.</li>
+        </ol>
+        <p>And one check of the chances themselves: when the model says 70%, does the favourite win about 70% of the time?</p>
+        <figure class="chart reveal">
+          <svg viewBox="0 0 420 258" role="img" aria-label="Calibration: in eight groups of games the favourite's real win rate stays within about 2.5 points of the model's chance.">
+            <line class="ax" x1="50" y1="220" x2="400" y2="220"/><line class="ax" x1="50" y1="14" x2="50" y2="220"/>
+            <line class="ref" x1="50.0" y1="199.4" x2="400.0" y2="14.0"/>
+            <text class="lbl" x="330.0" y="14.0" text-anchor="end">perfect</text>
+            <text class="ax-t" x="50.0" y="238" text-anchor="middle">50%</text><text class="ax-t" x="44" y="203.4" text-anchor="end">50%</text><text class="ax-t" x="127.8" y="238" text-anchor="middle">60%</text><text class="ax-t" x="44" y="162.2" text-anchor="end">60%</text><text class="ax-t" x="205.6" y="238" text-anchor="middle">70%</text><text class="ax-t" x="44" y="121.0" text-anchor="end">70%</text><text class="ax-t" x="283.3" y="238" text-anchor="middle">80%</text><text class="ax-t" x="44" y="79.8" text-anchor="end">80%</text><text class="ax-t" x="361.1" y="238" text-anchor="middle">90%</text><text class="ax-t" x="44" y="38.6" text-anchor="end">90%</text>
+            <text class="ax-t" x="225" y="255" text-anchor="middle">model's chance for the favourite →</text>
+            <circle class="dot" cx="68.7" cy="191.6" r="5.5"><title>model said 52.4% · favourite won 51.9% · 1,197 games</title></circle><circle class="dot" cx="107.6" cy="168.1" r="5.5"><title>model said 57.4% · favourite won 57.6% · 1,081 games</title></circle><circle class="dot" cx="146.4" cy="158.2" r="5.5"><title>model said 62.4% · favourite won 60.0% · 1,113 games</title></circle><circle class="dot" cx="186.1" cy="118.2" r="5.5"><title>model said 67.5% · favourite won 69.7% · 924 games</title></circle><circle class="dot" cx="224.2" cy="117.0" r="5.5"><title>model said 72.4% · favourite won 70.0% · 853 games</title></circle><circle class="dot" cx="263.9" cy="92.3" r="5.5"><title>model said 77.5% · favourite won 76.0% · 753 games</title></circle><circle class="dot" cx="302.8" cy="71.7" r="5.5"><title>model said 82.5% · favourite won 81.0% · 621 games</title></circle><circle class="dot" cx="362.7" cy="41.2" r="5.5"><title>model said 90.2% · favourite won 88.4% · 960 games</title></circle>
+          </svg>
+          <figcaption class="cap">fig. 3 · calibration on 7,502 validation and test games · each dot is one group of games · Brier score 0.205</figcaption>
+          <details><summary>the numbers</summary><table><thead><tr><th scope="col" class="num">model said</th><th scope="col" class="num">favourite won</th><th scope="col" class="num">games</th></tr></thead><tbody><tr><td class="num">52.4%</td><td class="num">51.9%</td><td class="num">1,197</td></tr><tr><td class="num">57.4%</td><td class="num">57.6%</td><td class="num">1,081</td></tr><tr><td class="num">62.4%</td><td class="num">60.0%</td><td class="num">1,113</td></tr><tr><td class="num">67.5%</td><td class="num">69.7%</td><td class="num">924</td></tr><tr><td class="num">72.4%</td><td class="num">70.0%</td><td class="num">853</td></tr><tr><td class="num">77.5%</td><td class="num">76.0%</td><td class="num">753</td></tr><tr><td class="num">82.5%</td><td class="num">81.0%</td><td class="num">621</td></tr><tr><td class="num">90.2%</td><td class="num">88.4%</td><td class="num">960</td></tr></tbody></table></details>
+        </figure>
+        <p>Every group lands within about 2.5 points of the diagonal, so the model is neither overconfident nor timid.</p>
+        <a class="more" href="https://github.com/Witekko/lol-draft-predictor#readme">full methodology in the project README ↗</a>
+      </div></section>
+
       <section id="st-test" class="step" data-mode="grid"><div class="step-in">
-        <div class="mono kicker"><span class="acc">07</span> · the test</div>
+        <div class="mono kicker"><span class="acc">09</span> · the test</div>
         <h3>The test</h3>
-        <p>One game proves nothing. A logistic regression combines the four sheets; it was chosen on validation, then run once on the test set:</p>
+        <p>One game proves nothing. The model was chosen on validation, then run once on the test set:</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th scope="col" style="width:52%">test set, 1,104 games</th><th scope="col" style="width:24%" class="num">log-loss</th><th scope="col" style="width:24%" class="num">accuracy</th></tr></thead>
@@ -161,7 +238,7 @@
       </div></section>
 
       <section id="st-56" class="step" data-mode="grid" data-lit="1"><div class="step-in">
-        <div class="mono kicker"><span class="acc">08</span> · where the draft matters</div>
+        <div class="mono kicker"><span class="acc">10</span> · where the draft matters</div>
         <h3>56 out of 100</h3>
         <p>Call a league game <em>close</em> when team strength gives the favourite at most 55%. There the draft flips the favourite in one game in three, like it did here. Of 100 such games, the draft's side wins about 56. The same in three periods:</p>
         <figure class="reveal w1">
@@ -179,7 +256,7 @@
       </div></section>
 
       <section id="st-verdict" class="step" data-layers="side,teams,champions,counters" data-play="1"><div class="step-in">
-        <div class="mono kicker"><span class="acc">09</span> · verdict</div>
+        <div class="mono kicker"><span class="acc">11</span> · verdict</div>
         <h3>Back to game 4</h3>
         <p>All four sheets on. The model gives HLE 50.1%: a coin flip that leans the other way from team strength. Play the game.</p>
         <p>Right 56% of the time also means wrong 44% of the time. This time the draft was right. Six months later, in the Worlds final, it was on BLG's side, and they won the title.</p>
@@ -227,7 +304,7 @@
   </section>
 
   <footer class="foot mono">
-    <p>data: Oracle's Elixir · champion names: Riot Games · fan project, not a betting tool</p>
+    <p>data: Oracle's Elixir · champion icons: Riot Data Dragon · fan project, not a betting tool</p>
     <p>LoL Draft Predictor isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
   </footer>
 

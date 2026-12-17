@@ -1,11 +1,13 @@
 // The stage: one match (MSI 2026 final, game 4) that stays on screen while the story scrolls.
 // Each model layer arrives as a sheet of tracing paper slid over the fight; then a plotter
 // head sweeps across and redraws the scene with the new layer, left to right.
+// The fighters are plain, original mannequins in team colours. Which champion each one is
+// comes from a fixed row of callout cards with the official icon (Riot Data Dragon).
 import { MATCHES } from './data.js';
-import { PROPS } from './props.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const W = 1000, GROUND = 330, H = 400, BASE = 1.8;
+const W = 1000, GROUND = 452, H = 480, BASE = 2.0;
+const CARD = { y: 6, w: 84, h: 116, icon: 60 }, ICON_URL = 'https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/';
 const COLORS = { blue: '#4d94ff', red: '#f07028' };
 const ORDER = ['side', 'teams', 'champions', 'counters'];
 const EQ_NAME = { side: 'blue side', teams: 'teams', champions: 'champions', counters: 'counters' };
@@ -44,9 +46,16 @@ function skeleton(p, dir) {
   const fE = down(sh, p.fU, L.upper), fH = down(fE, p.fF, L.fore);
   const bE = down(sh, p.bU, L.upper), bH = down(bE, p.bF, L.fore);
   const P = (a) => a[0].toFixed(1) + ' ' + a[1].toFixed(1);
+  // torso as a tapered shape: wide shoulders, narrower hips
+  const tx = sh[0] - hip[0], ty = sh[1] - hip[1], tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
+  const off = (o, w) => [o[0] + nx * w, o[1] + ny * w];
+  const torso = [off(sh, 9), off(sh, -9), off(hip, -6), off(hip, 6)];
   return {
-    d: `M${P(fFt)}L${P(fK)}L${P(hip)}L${P(bK)}L${P(bFt)}M${P(hip)}L${P(sh)}M${P(fH)}L${P(fE)}L${P(sh)}L${P(bE)}L${P(bH)}`,
-    joints: [hip, fK, bK, sh, fE, bE], head, sh, hip, fH, bH,
+    back: `M${P(bFt)}L${P(bK)}L${P(hip)}M${P(sh)}L${P(bE)}L${P(bH)}`,
+    front: `M${P(fFt)}L${P(fK)}L${P(hip)}`,
+    arm: `M${P(sh)}L${P(fE)}L${P(fH)}`,
+    torso: 'M' + torso.map(P).join('L') + 'Z',
+    head, fH, bH,
   };
 }
 const mixPose = (a, b, t) => { const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], t); return o; };
@@ -55,16 +64,27 @@ class Figure {
   constructor(svg, side, player, idx) {
     this.side = side; this.dir = side === 'blue' ? 1 : -1; this.idx = idx;
     this.value = side === 'blue' ? player.pp : -player.pp; // how much the champion helps its own team
-    this.prop = PROPS[player.champ];
-    this.g = el('g', { class: 'fig' }, svg);
+    this.lead = el('line', { class: 'lead' }, svg);
+    this.g = el('g', { class: 'fig ' + side }, svg);
     this.body = el('g', {}, this.g);
-    this.path = el('path', { class: 'limbs', stroke: COLORS[side] }, this.body);
-    this.propEl = el('path', { class: 'prop', stroke: COLORS[side] }, this.body);
-    this.headEl = el('circle', { class: 'head', r: L.head, stroke: COLORS[side] }, this.body);
-    this.jointEls = Array.from({ length: 6 }, () => el('circle', { class: 'joint', r: 2.4, stroke: COLORS[side] }, this.body));
-    this.score = el('text', { class: 'score', 'text-anchor': 'middle' }, this.g);
-    this.name = el('text', { class: 'name', 'text-anchor': 'middle', y: idx % 2 ? 50 : 26 }, this.g);
-    this.name.textContent = player.champ;
+    this.backEl = el('path', { class: 'limb back' }, this.body);
+    this.torsoEl = el('path', { class: 'torso' }, this.body);
+    this.frontEl = el('path', { class: 'limb' }, this.body);
+    this.headEl = el('circle', { class: 'head', r: L.head }, this.body);
+    this.armEl = el('path', { class: 'limb' }, this.body);
+    this.handEl = el('circle', { class: 'hand', r: 3.4 }, this.body);
+    // the callout card: a fixed slot in the top row, never animated
+    const slot = side === 'blue' ? idx : 4 - idx;
+    this.cx = (side === 'blue' ? 22 : 538) + slot * 88 + CARD.w / 2;
+    this.card = el('g', { class: 'card ' + side, transform: `translate(${this.cx - CARD.w / 2} ${CARD.y})` }, svg);
+    el('rect', { class: 'card-box', width: CARD.w, height: CARD.h, rx: 3 }, this.card);
+    const img = el('image', { x: (CARD.w - CARD.icon) / 2, y: 8, width: CARD.icon, height: CARD.icon, 'clip-path': 'url(#icon-clip)', preserveAspectRatio: 'xMidYMid slice' }, this.card);
+    img.setAttribute('href', ICON_URL + player.champ.replace(/[^A-Za-z]/g, '') + '.png');
+    el('rect', { class: 'icon-ring', x: (CARD.w - CARD.icon) / 2, y: 8, width: CARD.icon, height: CARD.icon, rx: 8 }, this.card);
+    const name = el('text', { class: 'name', x: CARD.w / 2, y: 86, 'text-anchor': 'middle' }, this.card);
+    name.textContent = player.champ.length > 10 ? player.champ.split(' ')[1] || player.champ : player.champ;
+    const title = el('title', {}, this.card); title.textContent = player.champ;
+    this.score = el('text', { class: 'score', x: CARD.w / 2, y: 107, 'text-anchor': 'middle' }, this.card);
     this.s = { x: W / 2, y: 0, scale: 1, op: 1, pose: { ...POSES.idle } };
     this.anim = null;
   }
@@ -89,12 +109,17 @@ class Figure {
     this.body.setAttribute('transform', `scale(${(scale * BASE).toFixed(3)})`);
     this.body.setAttribute('opacity', op.toFixed(2));
     const sk = skeleton(pose, this.dir);
-    this.path.setAttribute('d', sk.d);
-    if (this.prop) this.propEl.setAttribute('d', this.prop(sk, this.dir));
+    this.backEl.setAttribute('d', sk.back);
+    this.torsoEl.setAttribute('d', sk.torso);
+    this.frontEl.setAttribute('d', sk.front);
+    this.armEl.setAttribute('d', sk.arm);
     this.headEl.setAttribute('cx', sk.head[0].toFixed(1)); this.headEl.setAttribute('cy', sk.head[1].toFixed(1));
-    sk.joints.forEach((j, i) => { this.jointEls[i].setAttribute('cx', j[0].toFixed(1)); this.jointEls[i].setAttribute('cy', j[1].toFixed(1)); });
-    const top = (L.torso + L.neck + L.head + L.thigh + L.shin + 22) * scale * BASE;
-    this.score.setAttribute('y', (-top).toFixed(1));
+    this.handEl.setAttribute('cx', sk.fH[0].toFixed(1)); this.handEl.setAttribute('cy', sk.fH[1].toFixed(1));
+    // leader line from the card to the top of the head
+    const k = scale * BASE, hx = x + sk.head[0] * k, hy = GROUND + y + (sk.head[1] - L.head - 4) * k;
+    this.lead.setAttribute('x1', this.cx); this.lead.setAttribute('y1', CARD.y + CARD.h);
+    this.lead.setAttribute('x2', hx.toFixed(1)); this.lead.setAttribute('y2', hy.toFixed(1));
+    this.lead.setAttribute('opacity', op.toFixed(2));
   }
 }
 
@@ -145,24 +170,26 @@ export function mountStage(root, reduceMotion) {
   // the fight
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'st-svg', role: 'img' });
   view.prepend(svg);
+  const clip = el('clipPath', { id: 'icon-clip', clipPathUnits: 'objectBoundingBox' }, el('defs', {}, svg));
+  el('rect', { width: 1, height: 1, rx: 0.13 }, clip);
   const narrow = window.matchMedia('(max-width: 899px)');
-  const fitView = () => svg.setAttribute('viewBox', narrow.matches ? `60 0 880 ${GROUND + 14}` : `0 0 ${W} ${H}`);
+  const fitView = () => svg.setAttribute('viewBox', `0 0 ${W} ${narrow.matches ? GROUND + 14 : H}`);
   fitView(); narrow.addEventListener('change', fitView);
   el('line', { x1: 20, y1: GROUND + 1, x2: W - 20, y2: GROUND + 1, class: 'ground' }, svg);
   for (let x = 20; x <= W - 20; x += 40) el('line', { x1: x, y1: GROUND + 1, x2: x - 10, y2: GROUND + 11, class: 'hatch' }, svg);
-  const frontLine = el('line', { y1: 50, y2: GROUND, class: 'front' }, svg);
+  const frontLine = el('line', { y1: CARD.y + CARD.h + 14, y2: GROUND, class: 'front' }, svg);
   const arrow = el('g', { class: 'counter-arrow', opacity: 0 }, svg);
   const arrowPath = el('path', {}, arrow), arrowTxt = el('text', { 'text-anchor': 'middle' }, arrow);
   const dust = el('g', { class: 'dust', opacity: 0 }, svg);
   for (let i = 0; i < 7; i++) {
     const a = rad(-90 + (i - 3) * 24);
-    el('line', { x1: 14 * Math.cos(a), y1: 14 * Math.sin(a) - 40, x2: 32 * Math.cos(a), y2: 32 * Math.sin(a) - 40 }, dust);
+    el('line', { x1: 14 * Math.cos(a), y1: 14 * Math.sin(a) - 90, x2: 34 * Math.cos(a), y2: 34 * Math.sin(a) - 90 }, dust);
   }
   const figs = [...m.blue.players.map((p, i) => new Figure(svg, 'blue', p, i)), ...m.red.players.map((p, i) => new Figure(svg, 'red', p, i))];
   // the plotter head that redraws the scene
   const plotter = el('g', { class: 'plotter', opacity: 0 }, svg);
-  el('line', { x1: 0, y1: 8, x2: 0, y2: GROUND + 12 }, plotter);
-  el('rect', { x: -9, y: 0, width: 18, height: 10, rx: 2 }, plotter);
+  el('line', { x1: 0, y1: CARD.y + CARD.h + 10, x2: 0, y2: GROUND + 12 }, plotter);
+  el('rect', { x: -9, y: CARD.y + CARD.h + 2, width: 18, height: 10, rx: 2 }, plotter);
 
   // 100 close games
   const cells = Array.from({ length: 100 }, (_, i) => {
@@ -193,7 +220,7 @@ export function mountStage(root, reduceMotion) {
   const frontX = (p) => 200 + 6 * p;
   function targetX(f, p) {
     const front = frontX(p);
-    const sb = Math.min(82, (front - 50 - 60) / 4), sr = Math.min(82, (W - 60 - front - 50) / 4);
+    const sb = Math.min(84, (front - 50 - 60) / 4), sr = Math.min(84, (W - 60 - front - 50) / 4);
     return f.side === 'blue' ? front - 50 - (4 - f.idx) * sb : front + 50 + (4 - f.idx) * sr;
   }
   function showP(p) {
@@ -209,12 +236,13 @@ export function mountStage(root, reduceMotion) {
     const champs = layers.has('champions');
     f.score.textContent = champs ? fmt(f.value) : '';
     f.score.setAttribute('class', 'score' + (champs && f.value > 0.3 ? ' good ' + f.side : ''));
+    f.card.classList.toggle('weak', champs && f.value < -0.3);
   }
   function drawArrow(p) {
-    const c = m.layers.counters, front = frontX(p), fromBlue = c > 0, y = 42;
+    const c = m.layers.counters, front = frontX(p), fromBlue = c > 0, y = 184;
     const x1 = fromBlue ? front - 170 : front + 170, x2 = fromBlue ? front + 120 : front - 120, h = fromBlue ? -12 : 12;
     arrowPath.setAttribute('d', `M${x1} ${y} Q${front} ${y - 26} ${x2} ${y} m${h} -7 l${-h} 7 l${h} 6`);
-    arrowTxt.setAttribute('x', front); arrowTxt.setAttribute('y', y - 22);
+    arrowTxt.setAttribute('x', front); arrowTxt.setAttribute('y', y + 26);
     arrowTxt.textContent = `counters ${fmt(Math.abs(c))} for ${fromBlue ? m.blue.short : m.red.short}`;
     return x1;
   }

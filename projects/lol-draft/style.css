@@ -117,8 +117,8 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .js .cover.in .roll { top: calc(100% - 53px); opacity: 0; transition: top 1.4s var(--ease), opacity .3s 1.4s; }
 
 /* ---------- the story: contents | text | sticky stage ---------- */
-.story.wrap { max-width: 1400px; }
-.story { display: grid; grid-template-columns: 158px minmax(0, 390px) minmax(0, 700px); gap: 0 40px; justify-content: center; padding-top: 24px; }
+.story.wrap { max-width: 1480px; }
+.story { display: grid; grid-template-columns: 150px minmax(0, 360px) minmax(0, 820px); gap: 0 36px; justify-content: center; padding-top: 24px; }
 
 .toc { position: sticky; top: 0; height: 100vh; align-self: start; display: flex; flex-direction: column; justify-content: center; }
 .toc-h { font-size: 11px; margin-bottom: 14px; }
@@ -174,12 +174,21 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .st-svg .ground { stroke: var(--ink); stroke-width: 1.5; }
 .st-svg .hatch { stroke: var(--line); stroke-width: 1; }
 .st-svg .front { stroke: rgba(242, 236, 225, .4); stroke-width: 1; stroke-dasharray: 4 5; }
-.st-svg .limbs { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.st-svg .prop { fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.st-svg .head { fill: var(--bg); stroke-width: 2.4; }
-.st-svg .joint { fill: var(--bg); stroke-width: 1.4; }
-.st-svg .name { fill: var(--body); font-size: 20px; }
-.st-svg .score { fill: var(--muted); font-family: var(--mono); font-size: 21px; }
+.st-svg .fig.blue { --c: var(--blue); --c-soft: #1b3a66; }
+.st-svg .fig.red { --c: var(--orange); --c-soft: #5a2a12; }
+.st-svg .limb { fill: none; stroke: var(--c); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.st-svg .limb.back { stroke: var(--c-soft); }
+.st-svg .torso { fill: var(--c-soft); stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
+.st-svg .head { fill: var(--c-soft); stroke: var(--c); stroke-width: 2.2; }
+.st-svg .hand { fill: var(--c); }
+.st-svg .lead { stroke: rgba(242, 236, 225, .28); stroke-width: 1; stroke-dasharray: 3 4; }
+.st-svg .card-box { fill: rgba(11, 21, 38, .9); stroke: var(--line); stroke-dasharray: 3 3; }
+.st-svg .card.blue .icon-ring { fill: none; stroke: var(--blue); stroke-width: 2; }
+.st-svg .card.red .icon-ring { fill: none; stroke: var(--orange); stroke-width: 2; }
+.st-svg .card { transition: opacity .4s; }
+.st-svg .card.weak { opacity: .45; }
+.st-svg .name { fill: var(--body); font-size: 14px; }
+.st-svg .score { fill: var(--muted); font-family: var(--mono); font-size: 17px; }
 .st-svg .score.good.blue { fill: var(--blue); }
 .st-svg .score.good.red { fill: var(--orange); }
 .st-svg .counter-arrow { transition: opacity .3s; }
@@ -228,9 +237,33 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .st-play[hidden] { display: none; }
 
 @media (max-width: 1179px) {
-  .story { grid-template-columns: minmax(0, 400px) minmax(0, 620px); }
+  .story { grid-template-columns: minmax(0, 360px) minmax(0, 680px); }
   .toc { display: none; }
 }
+
+/* ---------- how a layer is computed ---------- */
+.howto { margin-top: 20px; border: 1px solid var(--line); background: rgba(11, 21, 38, .85); padding: 14px 16px 6px; }
+.howto .mono { font-size: 11px; margin-bottom: 6px; }
+.howto .eq { font-family: var(--mono); font-size: 14px; color: var(--ink); background: rgba(242, 236, 225, .05); padding: 8px 10px; margin: 0 0 10px; overflow-x: auto; white-space: nowrap; }
+.howto ul { margin: 0 0 10px; padding-left: 18px; font-size: 15px; line-height: 1.55; color: var(--body); }
+.howto li { margin-bottom: 4px; }
+.rules { margin: 0 0 16px; padding-left: 20px; color: var(--body); }
+.rules li { margin-bottom: 6px; }
+.howto p { font-size: 15px; line-height: 1.55; }
+.more { display: inline-block; margin-top: 18px; font-family: var(--mono); font-size: 13px; text-decoration: none; border-bottom: 1px solid var(--accent); padding-bottom: 2px; }
+.chart { margin: 18px 0 0; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .ax { stroke: var(--line); }
+.chart .ax-t { fill: var(--muted); font-family: var(--mono); font-size: 11px; }
+.chart .ref { stroke: rgba(242, 236, 225, .4); stroke-dasharray: 4 4; }
+.chart .curve { fill: none; stroke: var(--blue); stroke-width: 2; }
+.chart .dot { fill: var(--blue); stroke: var(--bg); stroke-width: 2; }
+.chart .dot:hover { fill: var(--ink); }
+.chart .push { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.chart .push-t { fill: var(--accent); font-family: var(--mono); font-size: 12px; }
+.chart .lbl { fill: var(--body); font-family: var(--mono); font-size: 12px; }
+.chart details { margin-top: 6px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.chart details table { font-size: 13px; margin-top: 6px; }
 
 /* ---------- small figures inside the text ---------- */
 .rv { max-width: 440px; margin: 22px 0 0 auto; border-left: 2px solid var(--accent); padding: 10px 0 10px 16px; font-family: var(--mono); font-size: 14px; line-height: 1.55; color: var(--body); }
@@ -316,7 +349,7 @@ tr.hl td { font-weight: 600; }
   .st-verdict { font-size: 14px; }
   .st-svg { overflow: hidden; }
   .st-svg .name { display: none; }
-  .st-svg .score { font-size: 24px; }
+  .st-svg .score { font-size: 26px; }
   .st-svg .counter-arrow text { font-size: 22px; }
   .step { min-height: 80vh; padding: 8vh 0; }
   .step h3 { font-size: 26px; }
