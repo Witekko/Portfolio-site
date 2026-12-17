@@ -164,7 +164,7 @@ export function mountStage(root, reduceMotion) {
   txt(S.tl[0] - 22, midY, 'top lane', { 'text-anchor': 'middle', transform: `rotate(-90 ${S.tl[0] - 22} ${midY})` });
   txt(S.tr[0] + 22, midY, 'bot lane', { 'text-anchor': 'middle', transform: `rotate(90 ${S.tr[0] + 22} ${midY})` });
   txt(S.bl[0] - 22, S.bl[1] - 22, `blue side ${fmt(m.layers.side)}`, { 'text-anchor': 'end', class: 'map-lbl side-tag' });
-  const ctrTag = txt(0, 0, '', { 'text-anchor': 'middle', class: 'map-lbl ctr-tag' });
+  const ctrTag = txt(W - 18, S.bl[1] - 4, '', { 'text-anchor': 'end', class: 'map-lbl ctr-tag' }); // under the red roster, in the arrows' colour
   // the cross that marks the losing base at the end
   const nexus = { blue: [SQ.x + .12 * SQ.s, SQ.y + .88 * SQ.s], red: [SQ.x + .88 * SQ.s, SQ.y + .12 * SQ.s] };
   const cross = el('path', { class: 'base-x' }, svg);
@@ -214,7 +214,6 @@ export function mountStage(root, reduceMotion) {
     ['top', 'mid', 'bot'].forEach((k, i) => {
       const [x, y] = along(LANES[k], tAtX(LANES[k], fx)), d = toRed ? -1 : 1;
       chevs[i].setAttribute('d', `M${x - d * 4} ${y - 9} L${x + d * 5} ${y} L${x - d * 4} ${y + 9} M${x - d * 13} ${y - 9} L${x - d * 4} ${y} L${x - d * 13} ${y + 9}`);
-      if (k === 'mid') { const [lx, ly] = rot([x, y + 40]); ctrTag.setAttribute('x', lx.toFixed(1)); ctrTag.setAttribute('y', ly.toFixed(1)); }
     });
     toks.forEach((k) => {
       const t0 = tAtX(k.lane, frontX(k.f)), back = k.gap / k.lane.len;
@@ -280,7 +279,7 @@ export function mountStage(root, reduceMotion) {
     });
     svg.classList.toggle('show-side', layers.has('side'));
     later(() => { setScores(); chevG.setAttribute('opacity', layers.has('counters') ? 1 : 0); svg.classList.toggle('show-ctr', layers.has('counters')); }, start);
-    ctrTag.textContent = `counters ${fmt(Math.abs(m.layers.counters))} for ${m.layers.counters < 0 ? m.red.short : m.blue.short}`;
+    ctrTag.textContent = `‹‹ counters ${fmt(Math.abs(m.layers.counters))} for ${m.layers.counters < 0 ? m.red.short : m.blue.short}`;
     toks.forEach((k) => { k.alpha = 1; });
     cross.classList.remove('on');
     const from = shownP;

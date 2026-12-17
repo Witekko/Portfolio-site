@@ -183,10 +183,10 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .st-svg .turret.down { opacity: .18; transform: rotate(45deg) scale(.7); }
 .st-svg .chevs { transition: opacity .4s; }
 .st-svg .chevs path { fill: none; stroke: var(--orange); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.st-svg .map-lbl { font-family: var(--mono); font-size: 12px; fill: var(--muted); letter-spacing: .04em; }
+.st-svg .map-lbl { font-family: var(--mono); font-size: 13px; fill: var(--muted); letter-spacing: .04em; }
 .st-svg .side-tag { fill: var(--blue); opacity: 0; transition: opacity .4s; }
 .st-svg.show-side .side-tag { opacity: 1; }
-.st-svg .ctr-tag { fill: var(--orange); opacity: 0; transition: opacity .4s; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.st-svg .ctr-tag { fill: var(--orange); opacity: 0; transition: opacity .4s; }
 .st-svg.show-ctr .ctr-tag { opacity: 1; }
 .st-svg .base-x { stroke: var(--orange); stroke-width: 5; stroke-linecap: round; opacity: 0; transition: opacity .4s; }
 .st-svg .base-x.on { opacity: 1; }

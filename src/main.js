@@ -159,11 +159,11 @@ async function init() {
     sig,
     F.portrait(N, photo, depth),
     // same order as the .project sections in index.html
-    F.ikeChart(N), F.thesisNetwork(N), F.sigmaTowers(N), F.gyroscope(N), F.lineFollower(N), F.ticTacToe(N), F.browserWindow(N),
+    F.ikeChart(N), F.lolCurve(N), F.thesisNetwork(N), F.sigmaTowers(N), F.gyroscope(N), F.lineFollower(N), F.ticTacToe(N), F.browserWindow(N),
     sig,
   ];
   // About chapters, in order: hello, 5 stops on the line (03 is two: by day and evenings), off hours.
-  const aboutForms = [F.careerHelix(N), F.robotArm(N), formations[3], F.railWagon(N), formations[2], F.neuralLoading(N), F.rubiksCube(N)];
+  const aboutForms = [F.careerHelix(N), F.robotArm(N), formations[4], F.railWagon(N), formations[2], F.neuralLoading(N), F.rubiksCube(N)];
   const get = (k) => (typeof k === 'string' ? aboutForms[Number(k.slice(1))] : formations[k]);
 
   /* ---- geometry ---- */

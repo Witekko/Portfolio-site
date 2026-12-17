@@ -299,6 +299,30 @@ export function ikeChart(N) {
   ], { tilt: 0.32, scale: 0.78 });
 }
 
+/** LoL Draft Predictor: the model's S-curve, calibration dots on the diagonal, and one orange game on the curve. */
+export function lolCurve(N) {
+  const x0 = -0.6, x1 = 0.6, y0 = -0.4, y1 = 0.4;
+  const curve = Array.from({ length: 40 }, (_, k) => {
+    const x = lerp(x0, x1, k / 39);
+    return [x, y0 + (y1 - y0) / (1 + Math.exp(-7 * x)), 0];
+  });
+  // calibration: groups of games land on the diagonal (the model says 70%, the favourite wins about 70%)
+  const dots = [0.08, 0.2, 0.33, 0.46, 0.58, 0.7, 0.82, 0.93].map((u, k) => [lerp(x0, x1, u), lerp(y0, y1, u) + (k % 2 ? 0.02 : -0.015), 0.12]);
+  const game = curve[23];
+  return build(N, [
+    { w: 0.38, fn: () => [...onPolyline(curve, 0.008), blue(0.75), 0.85] },
+    { w: 0.12, fn: () => [...onSegment([x0, y0, 0.12], [x1, y1, 0.12], 0.004), blue(0.4), 0.45] },
+    { w: 0.2, fn: () => { const d = dots[(R() * dots.length) | 0]; return [...onSphere(d[0], d[1], d[2], 0.022), blue(0.95), 0.9]; } },
+    { w: 0.08, fn: () => [...onSphere(game[0], game[1], 0, 0.03), hot(1.1), 1] },
+    { w: 0.22, fn: () => {
+      const g = R() < 0.5;
+      const x = g ? Math.round(lerp(-6, 6, R())) / 10 : lerp(x0, x1, R());
+      const z = g ? lerp(-0.3, 0.3, R()) : Math.round(lerp(-3, 3, R())) / 10;
+      return [x, y0 - 0.02, z, blue(0.35), 0.35];
+    } },
+  ], { tilt: 0.3, scale: 0.78 });
+}
+
 /** Age of Sigma: two towers on rolling ground, an orange shot arcing between them. */
 export function sigmaTowers(N) {
   const ground = (x, z) => -0.42 + 0.05 * Math.sin(x * 5) * Math.cos(z * 4);
