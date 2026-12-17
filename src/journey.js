@@ -33,14 +33,15 @@ const SHOW = { arches: false, memories: false, pads: false };
 
 // Where things are along the line (world units from the start, before scaling by K).
 // Stops stand to the right of the line, in the same order as the .station items in index.html.
-// 03 is two stops: the job by day (right), IKE Tracker in the evenings (left), side by side
-// because both count. Machine learning comes last and the finish follows right after it.
+// 03 is three stops: the job by day (right), then IKE Tracker and LoL Draft Predictor in the evenings
+// (left), because they all count. Machine learning comes last and the finish follows right after it.
 const STOPS = [
   { s: 8.0, side: 2.3, make: F.robotArm },
   { s: 15.4, side: 2.5, make: F.thesisNetwork },
   { s: 22.4, side: 2.6, make: F.railWagon },
   { s: 29.4, side: -2.1, make: F.ikeChart },
-  { s: 35.6, side: 2.4, make: F.neuralLoading },
+  { s: 33.0, side: -2.1, make: F.lolCurve },
+  { s: 36.2, side: 2.4, make: F.neuralLoading },
 ];
 // The universities stand across the line from the first two stops.
 const CAMPUS = [
@@ -56,11 +57,11 @@ const HOBBIES = [
   { s: 18.2, side: 0, lift: 1.9, scale: 0.9, make: null, cube: true, label: 'Speedcubing · 11.84 s single' },
   { s: 25.4, side: 0, lift: 1.9, scale: 1.0, make: F.guitar, guitar: true, label: 'Guitar · the other evening project' },
 ].map((h) => ({ ...h, s: h.s * K }));
-const ML_FROM = 31.0, ML_TO = 38.4;   // the dashed stretch: still being built (scaled where used)
+const ML_FROM = 34.4, ML_TO = 38.4;   // the dashed stretch: still being built (scaled where used)
 const GATE_AT = 1.6 * K;      // a gantry with the stop's name stands this far before it; you drive under it
 const START_GATE = 0.9 * K;   // the line is a closed lap: start and finish are the same gantry
 // Skills on the line, grouped by the stop they belong to. `info` is what the inventory shows on hover.
-const W1 = '01 · robotics', W2 = '02 · thesis', W3 = '03 · by day · rail data', WP = '03 · evenings · IKE Tracker', WM = '04 · next · LoL Draft Predictor';
+const W1 = '01 · robotics', W2 = '02 · thesis', W3 = '03 · by day · rail data', WP = '03 · evenings · IKE Tracker', WM = '03 · evenings · LoL Draft Predictor';
 const TOKENS = [
   ['C++', 'C++', 2.6, W1, 'My B.Eng. game: Qt bent into a game engine, played with a gyroscope.'],
   ['C#', 'C#', 3.7, W1, 'Learned from zero in Unity for my remake of Age of War.'],
@@ -926,6 +927,8 @@ export function createJourney({ small = false, audio = null, root, onFinish = nu
   const card = $h('.j-card'), cardKicker = $h('.j-kicker'), cardTitle = $h('.j-card h3'), cardText = $h('.j-text');
   const labels = $h('.j-labels'), slots = $h('.j-slots'), count = $h('.j-count'), hint = $h('.j-hint'), toast = $h('.j-toast');
   const total = tokens.filter((t) => !t.locked).length;
+  const totalEl = $h('.j-total');
+  if (totalEl) totalEl.textContent = String(total);   // the HUD's total follows the token list
   // Hover (or tap, or focus) a slot in the inventory: what the skill is and where it comes from.
   const inv = $h('.j-inv');
   const pop = document.createElement('div');
@@ -1003,7 +1006,8 @@ export function createJourney({ small = false, audio = null, root, onFinish = nu
   const st = stEls;
   const cards = [
     { from: -1, to: 1.2 * K, kicker: 'about me', title: root.querySelector('#about-title').textContent, text: root.querySelector('.about-hello .lead').textContent },
-    ...STOPS.map((stop, i) => ({ stop: true, anchor: i, readBy: stop.s - 1.2 * K, from: stop.s - 4.2 * K, to: stop.s + 2.2 * K, kicker: st[i].querySelector('.station-n').textContent.replace(/\s+/g, ' ').trim(), title: st[i].querySelector('h3').textContent, text: st[i].querySelector('p:not(.station-n):not(.loading)').textContent })),
+    // a card starts a little after the previous stop, so close stops (the two evenings projects) each get theirs
+    ...STOPS.map((stop, i) => ({ stop: true, anchor: i, readBy: stop.s - 1.2 * K, from: i ? Math.max(stop.s - 4.2 * K, STOPS[i - 1].s + 1.0 * K) : stop.s - 4.2 * K, to: stop.s + 2.2 * K, kicker: st[i].querySelector('.station-n').textContent.replace(/\s+/g, ' ').trim(), title: st[i].querySelector('h3').textContent, text: st[i].querySelector('p:not(.station-n):not(.loading)').textContent })),
     { from: L - 1.2, to: 999, finish: true, kicker: 'finish', title: 'Lap complete', text: '' },
   ];
   let cardShown = -2;

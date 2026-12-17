@@ -173,7 +173,7 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .eq-sum { border-style: solid !important; border-color: var(--accent) !important; }
 .eq-sum b { color: var(--blue); }
 
-.st-view { position: relative; margin-top: 18px; perspective: 1400px; }
+.st-view { position: relative; margin-top: 22px; perspective: 1400px; }
 /* the head sits above the map, so a map pushed aside slides under it */
 .st-top { position: relative; z-index: 4; background: #0b1526; }
 .st-view .chart { margin: 0; }
@@ -190,6 +190,16 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .st-svg .chevs { transition: opacity .4s; }
 .st-svg .chevs path { fill: none; stroke: var(--orange); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .st-svg .map-lbl { font-family: var(--mono); font-size: 13px; fill: var(--muted); letter-spacing: .04em; }
+/* drawing on the sheets: the strip each layer moves, and its value */
+.kalka-svg { position: absolute; left: calc(var(--i) * 3px); top: calc(var(--i) * 3px); width: 100%; height: 100%; overflow: visible; }
+.kalka-svg .hatch { stroke-width: 2; }
+.kalka-svg .hatch.blue { stroke: rgba(77, 148, 255, .55); }
+.kalka-svg .hatch.orange { stroke: rgba(240, 112, 40, .6); }
+.kalka-svg .strip-edge { stroke-width: 1.5; stroke-dasharray: 3 3; }
+.kalka-svg .strip-edge.blue { stroke: var(--blue); }
+.kalka-svg .strip-edge.orange { stroke: var(--orange); }
+/* during the replay the sheets fade back: the front now follows the game, not the model */
+.is-playing .st-sheets { opacity: .2; }
 .st-svg .side-tag { fill: var(--blue); opacity: 0; transition: opacity .4s; }
 .st-svg.show-side .side-tag { opacity: 1; }
 .st-svg .ctr-tag { fill: var(--orange); opacity: 0; transition: opacity .4s; }
@@ -230,13 +240,15 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
   opacity: 1; transform: none; box-shadow: 0 2px 4px rgba(0, 0, 0, .25);
   transition: transform .5s cubic-bezier(.23, 1, .32, 1), opacity .2s, box-shadow .5s;
 }
-/* each sheet has a numbered tab on its top edge, side by side like index tabs; the row above names them */
+/* each sheet has a tab on its top edge, side by side like index tabs: its number and its points */
 .kalka .kn {
-  position: absolute; top: -19px; left: calc(var(--i) * 26px - 1px); width: 22px; height: 19px;
-  font-size: 12px; line-height: 18px; text-align: center; color: var(--ink);
+  position: absolute; top: -20px; left: calc(var(--i) * 66px - 1px); height: 20px; padding: 0 8px;
+  font-size: 11px; line-height: 19px; white-space: nowrap; color: var(--muted);
   background: #16243a; border: 1px solid rgba(242, 236, 225, .4); border-bottom: 0;
 }
-.kalka.top .kn { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+.kalka .kn b { font-weight: 500; margin-left: 2px; }
+.kalka .kn b.blue { color: var(--blue); } .kalka .kn b.orange { color: var(--orange); }
+.kalka.top .kn { border-color: var(--accent); color: var(--ink); box-shadow: inset 0 2px 0 var(--accent); }
 .st-clock { color: var(--accent); margin-right: 6px; }
 .st-recap { display: block; margin-top: 8px; font-size: 14px; color: var(--body); }
 .st-recap .mono { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }

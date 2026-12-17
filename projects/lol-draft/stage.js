@@ -11,7 +11,7 @@ const W = 1000, H = 510;
 const DD = 'https://ddragon.leagueoflegends.com/cdn/16.24.1/img/';
 const ORDER = ['side', 'teams', 'champions', 'counters'];
 const EQ_NAME = { side: 'blue side', teams: 'teams', champions: 'champions', counters: 'counters' };
-const SLIDE = 520, MOVE = 950, STAGGER = 45; // ms: sheet is laid on, then the front moves
+const LAND = 170, MOVE = 950, STAGGER = 45; // ms: the front starts moving as the sheet touches the map
 const GOLD = 26000;   // during the replay the front follows the gold lead: 0.5 + lead / GOLD
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -107,16 +107,30 @@ export function mountStage(root, reduceMotion) {
   const asides = Object.fromEntries([...view.querySelectorAll('.st-aside')].map((n) => [n.dataset.sheet, n]));
   const bScore = $('.st-b'), rScore = $('.st-r'), fill = $('.st-bar i'), eqV = $('.eq-v');
   const foot = $('.st-foot'), verdict = $('.st-verdict'), playBtn = $('.st-play'), legend = $('.st-legend');
-  const LEGEND = `blue area = ${m.blue.short}’s chance · faded token = weak pick · arrows = counters`;
+  const LEGEND = `blue area = ${m.blue.short}’s chance · hatched strip = what each sheet moves · faded token = weak pick`;
   legend.textContent = LEGEND;
   const eqCells = Object.fromEntries(ORDER.map((k) => [k, root.querySelector(`.eq-t[data-k="${k}"]`)]));
 
-  // tracing-paper sheets, one per layer
+  // tracing-paper sheets, one per layer. Each carries its own change: a hatched strip from where the
+  // front stood before the sheet to where it stands after, so the strip's area is the sheet's points.
+  // When the sheet lands, the front moves over its strip.
   const sheets = {};
+  const SPAD = 8;   // the sheets cover the map square plus this margin (see placeSheets)
+  let pBefore = 50;
   ORDER.forEach((k, i) => {
+    const v = m.layers[k], p0 = pBefore, p1 = pBefore + v; pBefore = p1;
     const s = document.createElement('div');
     s.className = 'kalka'; s.style.setProperty('--i', i);
-    s.innerHTML = `<span class="kn mono" title="sheet ${i + 1}: ${EQ_NAME[k]}">${i + 1}</span>`;
+    const good = v >= 0, col = good ? 'blue' : 'orange';
+    // the tab says what the sheet carries: its number and its points
+    s.innerHTML = `<span class="kn mono" title="sheet ${i + 1}: ${EQ_NAME[k]} ${fmt(v)}">${i + 1} <b class="${col}">${fmt(v)}</b></span>`;
+    const sv = el('svg', { class: 'kalka-svg', viewBox: `${SQ.x - SPAD} ${SQ.y - SPAD} ${SQ.s + 2 * SPAD} ${SQ.s + 2 * SPAD}`, 'aria-hidden': 'true' }, s);
+    const pat = el('pattern', { id: `hatch-${k}`, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, el('defs', {}, sv));
+    el('line', { x1: 0, y1: 0, x2: 0, y2: 7, class: `hatch ${col}` }, pat);
+    const g = el('g', { transform: `rotate(-45 ${C[0]} ${C[1]})` }, sv);
+    const x0 = frontX(fOf(p0)), x1 = frontX(fOf(p1));
+    el('rect', { x: Math.min(x0, x1), y: DT[1], width: Math.max(1.5, Math.abs(x1 - x0)), height: DB[1] - DT[1], fill: `url(#hatch-${k})`, class: `strip ${col}`, 'clip-path': 'url(#map-clip)' }, g);
+    el('line', { x1, x2: x1, y1: DT[1], y2: DB[1], class: `strip-edge ${col}`, 'clip-path': 'url(#map-clip)' }, g);
     sheetsEl.appendChild(s); sheets[k] = s;
   });
 
@@ -288,17 +302,16 @@ export function mountStage(root, reduceMotion) {
   // lay out the map for the current layers; `added` is a layer that just arrived
   function layout(added) {
     const p = blueP(), anim = added && !reduceMotion();
-    const start = anim ? SLIDE : 0;
+    const start = anim ? LAND : 0;
     const top = [...ORDER].reverse().find((k) => layers.has(k));
     ORDER.forEach((k) => {
       sheets[k].classList.toggle('on', layers.has(k));
       sheets[k].classList.toggle('top', k === top);
       if (!layers.has(k)) eqCells[k].classList.remove('on');
-      else if (k === added) later(() => eqCells[k].classList.add('on'), anim ? SLIDE + MOVE * 0.7 : 0);
+      else if (k === added) later(() => eqCells[k].classList.add('on'), anim ? LAND + MOVE * 0.7 : 0);
       else eqCells[k].classList.add('on');
     });
-    svg.classList.toggle('show-side', layers.has('side'));
-    later(() => { setScores(); chevG.setAttribute('opacity', layers.has('counters') ? 1 : 0); svg.classList.toggle('show-ctr', layers.has('counters')); }, start);
+    later(setScores, start);
     ctrTag.textContent = `‹‹ counters ${fmt(Math.abs(m.layers.counters))} for ${m.layers.counters < 0 ? m.red.short : m.blue.short}`;
     toks.forEach((k) => { k.alpha = 1; });
     cross.classList.remove('on');
