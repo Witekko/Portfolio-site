@@ -11,7 +11,8 @@ const W = 1000, H = 510;
 const DD = 'https://ddragon.leagueoflegends.com/cdn/16.24.1/img/';
 const ORDER = ['side', 'teams', 'champions', 'counters'];
 const EQ_NAME = { side: 'blue side', teams: 'teams', champions: 'champions', counters: 'counters' };
-const SLIDE = 480, MOVE = 950, STAGGER = 45; // ms: sheet is laid on, then the front moves
+const SLIDE = 520, MOVE = 950, STAGGER = 45; // ms: sheet is laid on, then the front moves
+const GOLD = 26000;   // during the replay the front follows the gold lead: 0.5 + lead / GOLD
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -92,7 +93,7 @@ export function mountStage(root, reduceMotion) {
       </div>
       <div class="st-aside" data-sheet="grid"><div class="st-grid" aria-hidden="true"></div><p class="mono st-aside-cap"></p></div>
     </div>
-    <p class="st-legend mono">blue area = ${m.blue.short}’s chance · faded token = weak pick · arrows = counters</p>
+    <p class="st-legend mono"></p>
     <div class="st-foot" hidden>
       <p class="st-verdict" aria-live="polite"></p>
       <button type="button" class="st-play">Play the game</button>
@@ -103,7 +104,9 @@ export function mountStage(root, reduceMotion) {
   extra.forEach((n) => { n.classList.add('st-aside'); view.appendChild(n); });
   const asides = Object.fromEntries([...view.querySelectorAll('.st-aside')].map((n) => [n.dataset.sheet, n]));
   const bScore = $('.st-b'), rScore = $('.st-r'), fill = $('.st-bar i'), eqV = $('.eq-v');
-  const foot = $('.st-foot'), verdict = $('.st-verdict'), playBtn = $('.st-play');
+  const foot = $('.st-foot'), verdict = $('.st-verdict'), playBtn = $('.st-play'), legend = $('.st-legend');
+  const LEGEND = `blue area = ${m.blue.short}’s chance · faded token = weak pick · arrows = counters`;
+  legend.textContent = LEGEND;
   const eqCells = Object.fromEntries(ORDER.map((k) => [k, root.querySelector(`.eq-t[data-k="${k}"]`)]));
 
   // tracing-paper sheets, one per layer
@@ -111,7 +114,7 @@ export function mountStage(root, reduceMotion) {
   ORDER.forEach((k, i) => {
     const s = document.createElement('div');
     s.className = 'kalka'; s.style.setProperty('--i', i);
-    s.innerHTML = `<span class="kn mono">${i + 1}</span>`;
+    s.innerHTML = `<span class="kn mono">${i + 1} · ${EQ_NAME[k]}</span>`;
     sheetsEl.appendChild(s); sheets[k] = s;
   });
 
@@ -282,26 +285,46 @@ export function mountStage(root, reduceMotion) {
     ctrTag.textContent = `‹‹ counters ${fmt(Math.abs(m.layers.counters))} for ${m.layers.counters < 0 ? m.red.short : m.blue.short}`;
     toks.forEach((k) => { k.alpha = 1; });
     cross.classList.remove('on');
+    root.classList.remove('is-playing'); legend.textContent = LEGEND;
+    // the sheet lands: the map underneath gives a little
+    if (anim) later(() => { mainEl.classList.remove('thud'); void mainEl.offsetWidth; mainEl.classList.add('thud'); }, SLIDE * 0.75);
     const from = shownP;
     tween(anim ? MOVE : 450, start, (t) => showP(lerp(from, p, easeInOut(t))));
     moveFront(fOf(p), anim ? MOVE : 450, start);
     svg.setAttribute('aria-label', `Map of ${m.blue.name} against ${m.red.name}. With ${layers.size} of 4 layers the model gives ${m.blue.short} ${p.toFixed(1)}%, so blue holds that share of the map.`);
   }
 
+  // replay the real game: the clock runs, the front follows the gold lead, then the nexus falls
+  const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const leadTxt = (gold) => `${gold < 0 ? m.red.short : m.blue.short} +${(Math.abs(gold) / 1000).toFixed(1)}k gold`;
+  const pair = ([b, r]) => `${b}–${r}`;
   function play() {
     played = true; clearTimers();
-    const p = blueP(), winner = m.blueWon ? 'blue' : 'red', loser = m.blueWon ? 'red' : 'blue';
+    const g = m.game, p = blueP(), winner = m.blueWon ? 'blue' : 'red', loser = m.blueWon ? 'red' : 'blue';
+    const STEP = 1500, LAST = 1500;
+    const tick = (s, html) => { verdict.innerHTML = `<span class="mono st-clock">${clock(s)}</span> ${html}`; };
     playBtn.hidden = true;
-    // the winner pushes along every lane into the other base
-    const end = m.blueWon ? 0.94 : 0.06, dur = reduceMotion() ? 0 : 2600;
-    moveFront(end, dur, 0, (k, t) => { if (k.side === loser) k.alpha = 1 - 0.75 * Math.max(0, (t - 0.55) / 0.45); });
+    root.classList.add('is-playing');
+    legend.textContent = `during the game the front follows the gold lead · the bar above is still the model’s call`;
+    tick(0, `Before the game the model gives <strong>${m.red.short} ${(100 - p).toFixed(1)}%</strong>. A coin flip.`);
+    const gf = (gold) => Math.min(0.94, Math.max(0.06, 0.5 + gold / GOLD));
+    g.snaps.forEach((sn, i) => later(() => {
+      moveFront(gf(sn.gold), STEP * 0.85, 0);
+      tick(sn.t, `${leadTxt(sn.gold)} · kills ${pair(sn.kills)}`);
+    }, STEP * (i + 1)));
+    const at = STEP * (g.snaps.length + 1), e = g.end;
+    later(() => {
+      moveFront(m.blueWon ? 0.94 : 0.06, LAST, 0, (k, t) => { if (k.side === loser) k.alpha = 1 - 0.75 * Math.max(0, (t - 0.55) / 0.45); });
+      tick(g.length, `${m[winner].short} take the nexus · ${leadTxt(e.gold)} · kills ${pair(e.kills)}`);
+    }, at);
     const [nx, ny] = nexus[loser];
     cross.setAttribute('d', `M${nx - 16} ${ny - 16} L${nx + 16} ${ny + 16} M${nx + 16} ${ny - 16} L${nx - 16} ${ny + 16}`);
-    later(() => cross.classList.add('on'), dur + 200);
+    later(() => cross.classList.add('on'), at + LAST + 200);
     later(() => {
-      verdict.innerHTML = `Model: <strong>${m.red.short} ${(100 - p).toFixed(1)}%</strong> · Reality: <strong>${m[winner].short} won</strong>, and took the series 3–2.`;
+      verdict.innerHTML = `Model: <strong>${m.red.short} ${(100 - p).toFixed(1)}%</strong> · Reality: <strong>${m[winner].short} won</strong> in ${clock(g.length)}, and took the series 3–2.`
+        + `<span class="mono st-recap">${m.blue.short}–${m.red.short} · kills ${pair(e.kills)} · towers ${pair(e.towers)} · dragons ${pair(e.dragons)} · barons ${pair(e.barons)}. The draft was a coin flip; the game was not.</span>`;
       playBtn.textContent = 'Replay'; playBtn.hidden = false;
-    }, dur + 300);
+    }, at + LAST + 500);
   }
   playBtn.addEventListener('click', () => {
     if (played) { played = false; verdict.textContent = ''; clearTimers(); layout(null); later(play, 600); } else play();

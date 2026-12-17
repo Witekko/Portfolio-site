@@ -149,7 +149,17 @@ export const MATCHES = {
     },
     "pTeam": 63.0,
     "pDraft": 49.9,
-    "blueWon": false
+    "blueWon": false,
+    "game": {
+      "length": 1868,
+      "snaps": [
+        { "t": 600, "gold": -1680, "kills": [3, 5] },
+        { "t": 900, "gold": -2187, "kills": [5, 11] },
+        { "t": 1200, "gold": -5311, "kills": [6, 16] },
+        { "t": 1500, "gold": -7847, "kills": [11, 23] }
+      ],
+      "end": { "gold": -11387, "kills": [13, 28], "towers": [2, 10], "dragons": [0, 4], "barons": [0, 1] }
+    }
   },
   "p3": {
     "title": "Worlds 2026 · quarterfinal · game 4",

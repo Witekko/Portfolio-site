@@ -126,16 +126,17 @@
         </template>
       </section>
 
-      <section class="scene project" id="p-lol" data-skills="Python, Pandas, scikit-learn, Statistics, JavaScript" data-media="./assets/lol-draft-preview.jpg" data-demo="./projects/lol-draft/" data-repo="https://github.com/Witekko/lol-draft-predictor">
+      <section class="scene project" id="p-lol" data-skills="Python, Pandas, scikit-learn, Model validation, Statistics, JavaScript" data-media="./assets/lol-draft-preview.jpg" data-demo="./projects/lol-draft/" data-repo="https://github.com/Witekko/lol-draft-predictor">
         <div class="copy">
-          <p class="index mono">02 <span>/ 08</span></p>
+          <p class="index mono">02 <span>/ 08 · machine learning</span></p>
           <h2>LoL Draft Predictor</h2>
-          <p class="desc">How much does the draft decide in pro League of Legends?</p>
+          <p class="desc">A machine learning model trained on 30,000 pro League of Legends games: how much does the draft decide?</p>
         </div>
         <!-- Shown in the side panel when the card is clicked -->
         <template class="details">
-          <p class="context mono">Personal data science project · 2026</p>
-          <p>A model that gives the chance of winning a pro League of Legends game from team strength, player experience, champion picks and counters, built only from games played before each match. Every period is predicted by a model trained on earlier games, and the test set was opened once.</p>
+          <p class="context mono">Data science · machine learning · 2026</p>
+          <p>From EDA to a calibrated model: the chance of winning a pro League of Legends game from four features, each built only from games played before the match. Player Elo with a league pyramid, experience, champion strength above what the team’s rating predicted (recent patches weigh more, rare picks are shrunk toward zero) and counters. A logistic regression on top, so every prediction splits into side, teams, champions and counters.</p>
+          <p>Validated walk-forward: every period predicted by a model trained only on earlier games, the test set opened once. Five more draft ideas (duos, full compositions, first pick, blind vs counter pick, team composition) were tested the same way and dropped because they did not help.</p>
           <p>On the test games it calls 67.2% of results right, and its chances are calibrated: when it says 70%, the favourite wins about 70% of the time. The draft matters most in near-even games. The page tells the story on one game, the MSI 2026 final. A fan project, not a betting tool.</p>
           <ul class="tags mono"><li>Python</li><li>Logistic regression</li><li>Elo ratings</li><li>Walk-forward validation</li><li>Calibration</li></ul>
         </template>
@@ -311,7 +312,7 @@
           <li class="chapter station next" data-chapter="5">
             <p class="station-n mono"><b>04</b> next</p>
             <h3>Machine Learning</h3>
-            <p>Models that learn from the kind of data I already work with every day. The line keeps going.</p>
+            <p>The first model is already in Projects: LoL Draft Predictor, calibrated win chances from 30,000 pro games. Next: models that learn from the kind of data I already work with every day. The line keeps going.</p>
             <p class="loading mono" aria-hidden="true">loading… <span>37</span>%</p>
           </li>
         </ol>

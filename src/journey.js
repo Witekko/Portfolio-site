@@ -60,7 +60,7 @@ const ML_FROM = 31.0, ML_TO = 38.4;   // the dashed stretch: still being built (
 const GATE_AT = 1.6 * K;      // a gantry with the stop's name stands this far before it; you drive under it
 const START_GATE = 0.9 * K;   // the line is a closed lap: start and finish are the same gantry
 // Skills on the line, grouped by the stop they belong to. `info` is what the inventory shows on hover.
-const W1 = '01 · robotics', W2 = '02 · thesis', W3 = '03 · by day · rail data', WP = '03 · evenings · IKE Tracker';
+const W1 = '01 · robotics', W2 = '02 · thesis', W3 = '03 · by day · rail data', WP = '03 · evenings · IKE Tracker', WM = '04 · next · LoL Draft Predictor';
 const TOKENS = [
   ['C++', 'C++', 2.6, W1, 'My B.Eng. game: Qt bent into a game engine, played with a gyroscope.'],
   ['C#', 'C#', 3.7, W1, 'Learned from zero in Unity for my remake of Age of War.'],
@@ -80,7 +80,9 @@ const TOKENS = [
   ['Chart.js', 'CHT', 26.2, WP, 'TWR/MWR performance and asset-allocation charts.'],
   ['Git & GitHub', 'GIT', 27.0, WP, 'Version control for every project; this site deploys from GitHub.'],
   ['Docker', 'DKR', 27.8, WP, 'Containers to run and ship the apps.'],
-  ['next level', '?', 32.4, '', '', true], ['next level', '?', 33.3, '', '', true], ['next level', '?', 37.0, '', '', true],
+  ['scikit-learn', 'SKL', 32.4, WM, 'Logistic regression, pipelines and calibration in my LoL Draft Predictor.'],
+  ['Model validation', 'VAL', 33.3, WM, 'Walk-forward validation: every period predicted only from earlier games, the test set opened once.'],
+  ['next level', '?', 37.0, '', '', true],
 ].map(([name, short, s, where, info, locked = false]) => ({ name, short, s: s * K, where, info, locked }));
 // Hidden for now (SHOW.memories): the projects as particle shapes next to the skills they were built with.
 const MEMORIES = [
