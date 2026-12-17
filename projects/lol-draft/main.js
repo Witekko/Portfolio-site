@@ -1,26 +1,9 @@
-// Page behaviour: the build schema, reveals, reviewer notes, the hook, 100 close games, test runs.
-import { mountFight } from './fight.js';
+// Page behaviour: the hook, the unrolling cover, the story that drives the stage, small reveals.
+import { mountStage } from './stage.js';
 
 document.documentElement.classList.add('js');
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 const reduceMotion = () => mq.matches;
-
-// ---------- schema: which sheet are we on ----------
-const items = [...document.querySelectorAll('.schema li')];
-const sheets = [...document.querySelectorAll('[data-sheet]')];
-function setSheet(n) {
-  items.forEach((li) => {
-    const s = Number(li.dataset.step);
-    li.classList.toggle('done', s < n);
-    li.classList.toggle('current', s === n);
-    const a = li.querySelector('a');
-    if (s === n) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
-  });
-}
-const sheetObs = new IntersectionObserver((entries) => {
-  entries.forEach((e) => { if (e.isIntersecting) setSheet(Number(e.target.dataset.sheet)); });
-}, { rootMargin: '-45% 0px -50% 0px' });
-sheets.forEach((s) => sheetObs.observe(s));
 
 // ---------- reveal once ----------
 const onReveal = new Map();
@@ -33,15 +16,15 @@ const revealObs = new IntersectionObserver((entries) => {
     if (fn) fn();
   });
 }, { threshold: 0.35 });
-document.querySelectorAll('.reveal').forEach((n) => revealObs.observe(n));
+document.querySelectorAll('.reveal, .cover').forEach((n) => revealObs.observe(n));
 
 // ---------- reviewer notes: typed like a terminal, once ----------
 document.querySelectorAll('.rv').forEach((rv) => {
+  if (reduceMotion()) return;
   const parts = [...rv.querySelectorAll('.type')];
   const texts = parts.map((p) => p.textContent);
-  if (reduceMotion()) return;
-  parts.forEach((p) => { p.textContent = ''; });
   rv.setAttribute('aria-label', texts.join(' '));
+  parts.forEach((p) => { p.textContent = ''; });
   onReveal.set(rv, async () => {
     for (let i = 0; i < parts.length; i++) {
       const speed = Math.max(8, 700 / texts[i].length);
@@ -71,17 +54,24 @@ document.querySelectorAll('.pick').forEach((btn) => {
   });
 });
 
-// ---------- 100 close games ----------
-const g = document.getElementById('g100');
-if (g) {
-  const cells = Array.from({ length: 100 }, () => g.appendChild(document.createElement('i')));
-  const light = () => cells.forEach((c, i) => {
-    if (i >= 56) return;
-    if (reduceMotion()) c.classList.add('on');
-    else setTimeout(() => c.classList.add('on'), i * 28);
+// ---------- the story drives the stage ----------
+const stageRoot = document.querySelector('.stage');
+const stage = mountStage(stageRoot, reduceMotion);
+const steps = [...document.querySelectorAll('.step')];
+let current = null;
+function activate(step) {
+  if (step === current) return;
+  current = step;
+  steps.forEach((s) => s.classList.toggle('active', s === step));
+  const d = step.dataset;
+  stage.setState({
+    layers: (d.layers || '').split(',').filter(Boolean),
+    mode: d.mode || 'fight',
+    lit: !!d.lit,
+    play: !!d.play,
   });
-  onReveal.set(g.closest('.reveal'), light);
 }
-
-// ---------- test runs ----------
-document.querySelectorAll('.fight[data-match]').forEach((root) => mountFight(root, reduceMotion));
+const stepObs = new IntersectionObserver((entries) => {
+  entries.forEach((e) => { if (e.isIntersecting) activate(e.target); });
+}, { rootMargin: '-45% 0px -45% 0px' });
+steps.forEach((s) => stepObs.observe(s));

@@ -1,0 +1,271 @@
+// The stage: one match (MSI 2026 final, game 4) that stays on screen while the story scrolls.
+// Each model layer arrives as a sheet of tracing paper laid over the fight.
+// Figures are blueprint mannequins: lines and joint circles, posed with forward kinematics.
+import { MATCHES } from './data.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+const W = 1000, GROUND = 350, H = 420, BASE = 1.45;
+const COLORS = { blue: '#4d94ff', red: '#f07028' };
+const ORDER = ['side', 'teams', 'champions', 'counters'];
+const SHEET_NAME = { side: 'blue side', teams: 'team strength', champions: 'champions', counters: 'counters' };
+const TAB_NAME = { side: 'side', teams: 'teams', champions: 'champions', counters: 'counters' };
+
+// Angles in degrees from straight down, positive = towards the enemy.
+const POSES = {
+  idle:   { lean: 3,   fT: 14, fS: 4,   bT: -12, bS: -4,  fU: 40,  fF: 110, bU: -15,  bF: 30 },
+  step:   { lean: 9,   fT: 30, fS: 10,  bT: -22, bS: -8,  fU: 50,  fF: 115, bU: -28,  bF: 18 },
+  strike: { lean: 16,  fT: 32, fS: 12,  bT: -26, bS: -10, fU: 88,  fF: 92,  bU: -35,  bF: -5 },
+  hit:    { lean: -16, fT: 6,  fS: 0,   bT: -20, bS: -8,  fU: 15,  fF: 55,  bU: -45,  bF: -25 },
+  down:   { lean: -8,  fT: 80, fS: 0,   bT: 20,  bS: -90, fU: -10, fF: 10,  bU: -20,  bF: 5 },
+  win:    { lean: 0,   fT: 10, fS: 0,   bT: -10, bS: 0,   fU: 160, fF: 172, bU: -160, bF: -172 },
+};
+const L = { thigh: 22, shin: 22, torso: 30, neck: 13, head: 10, upper: 17, fore: 17 };
+const rad = (d) => (d * Math.PI) / 180;
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const fmt = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1);
+
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+
+function skeleton(p, dir) {
+  const down = (o, a, len) => [o[0] + len * Math.sin(rad(a)) * dir, o[1] + len * Math.cos(rad(a))];
+  const reach = (t, s) => L.thigh * Math.cos(rad(t)) + L.shin * Math.cos(rad(s));
+  const hip = [0, -Math.max(reach(p.fT, p.fS), reach(p.bT, p.bS))];
+  const fK = down(hip, p.fT, L.thigh), fFt = down(fK, p.fS, L.shin);
+  const bK = down(hip, p.bT, L.thigh), bFt = down(bK, p.bS, L.shin);
+  const up = (o, len) => [o[0] + len * Math.sin(rad(p.lean)) * dir, o[1] - len * Math.cos(rad(p.lean))];
+  const sh = up(hip, L.torso), head = up(sh, L.neck);
+  const fE = down(sh, p.fU, L.upper), fH = down(fE, p.fF, L.fore);
+  const bE = down(sh, p.bU, L.upper), bH = down(bE, p.bF, L.fore);
+  const P = (a) => a[0].toFixed(1) + ' ' + a[1].toFixed(1);
+  return {
+    d: `M${P(fFt)}L${P(fK)}L${P(hip)}L${P(bK)}L${P(bFt)}M${P(hip)}L${P(sh)}M${P(fH)}L${P(fE)}L${P(sh)}L${P(bE)}L${P(bH)}`,
+    joints: [hip, fK, bK, sh, fE, bE], head,
+  };
+}
+const mixPose = (a, b, t) => { const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], t); return o; };
+
+class Figure {
+  constructor(svg, side, player, idx) {
+    this.side = side; this.dir = side === 'blue' ? 1 : -1; this.idx = idx;
+    this.value = side === 'blue' ? player.pp : -player.pp; // how much the champion helps its own team
+    this.g = el('g', { class: 'fig' }, svg);
+    this.body = el('g', {}, this.g);
+    this.path = el('path', { class: 'limbs', stroke: COLORS[side] }, this.body);
+    this.headEl = el('circle', { class: 'head', r: L.head, stroke: COLORS[side] }, this.body);
+    this.jointEls = Array.from({ length: 6 }, () => el('circle', { class: 'joint', r: 2.6, stroke: COLORS[side] }, this.body));
+    this.score = el('text', { class: 'score', 'text-anchor': 'middle' }, this.g);
+    this.name = el('text', { class: 'name', 'text-anchor': 'middle', y: idx % 2 ? 50 : 26 }, this.g);
+    this.name.textContent = player.champ;
+    this.s = { x: W / 2, y: 0, scale: 1, op: 1, pose: { ...POSES.idle } };
+    this.anim = null;
+  }
+  to(target, dur, delay = 0) {
+    const from = { ...this.s, pose: { ...this.s.pose } };
+    const goal = { ...from, ...target, pose: target.pose ? { ...target.pose } : from.pose };
+    if (dur <= 0) { this.s = goal; this.anim = null; this.render(); return; }
+    this.anim = { from, goal, start: performance.now() + delay, dur };
+  }
+  tick(now) {
+    if (!this.anim) return false;
+    const { from, goal, start, dur } = this.anim;
+    const t = Math.min(1, Math.max(0, (now - start) / dur)), e = easeOut(t);
+    this.s = { x: lerp(from.x, goal.x, e), y: lerp(from.y, goal.y, e), scale: lerp(from.scale, goal.scale, e), op: lerp(from.op, goal.op, e), pose: mixPose(from.pose, goal.pose, e) };
+    this.render();
+    if (t >= 1) this.anim = null;
+    return true;
+  }
+  render() {
+    const { x, y, scale, op, pose } = this.s;
+    this.g.setAttribute('transform', `translate(${x.toFixed(1)} ${(GROUND + y).toFixed(1)})`);
+    this.body.setAttribute('transform', `scale(${(scale * BASE).toFixed(3)})`);
+    this.body.setAttribute('opacity', op.toFixed(2));
+    const sk = skeleton(pose, this.dir);
+    this.path.setAttribute('d', sk.d);
+    this.headEl.setAttribute('cx', sk.head[0].toFixed(1)); this.headEl.setAttribute('cy', sk.head[1].toFixed(1));
+    sk.joints.forEach((j, i) => { this.jointEls[i].setAttribute('cx', j[0].toFixed(1)); this.jointEls[i].setAttribute('cy', j[1].toFixed(1)); });
+    const top = (L.torso + L.neck + L.head + L.thigh + L.shin + 10) * scale * BASE;
+    this.score.setAttribute('y', (-top - (this.idx % 2 ? 24 : 0)).toFixed(1));
+  }
+}
+
+export function mountStage(root, reduceMotion) {
+  const m = MATCHES[root.dataset.match];
+  let layers = new Set(), mode = 'fight', played = false, timers = [];
+  const blueP = () => 50 + ORDER.reduce((s, k) => s + (layers.has(k) ? m.layers[k] : 0), 0);
+  const D = (ms) => (reduceMotion() ? 0 : ms);
+  const later = (fn, ms) => timers.push(setTimeout(fn, D(ms)));
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+  root.innerHTML = `
+    <div class="st-head">
+      <span class="mono">${m.title}</span>
+      <span class="mono st-state">no information yet</span>
+    </div>
+    <div class="st-score"><span class="blue st-b"></span><span class="mono">model</span><span class="orange st-r"></span></div>
+    <div class="bar st-bar"><i></i></div>
+    <div class="st-view">
+      <div class="st-sheets" aria-hidden="true"></div>
+      <div class="st-grid" aria-hidden="true"></div>
+    </div>
+    <div class="st-foot">
+      <p class="st-verdict" aria-live="polite"></p>
+      <button type="button" class="st-play" hidden>Play the game</button>
+    </div>`;
+  const $ = (s) => root.querySelector(s);
+  const view = $('.st-view'), sheetsEl = $('.st-sheets'), gridEl = $('.st-grid');
+  const stateEl = $('.st-state'), bScore = $('.st-b'), rScore = $('.st-r'), fill = $('.st-bar i');
+  const verdict = $('.st-verdict'), playBtn = $('.st-play');
+
+  // tracing-paper sheets, one per layer
+  const sheets = {};
+  ORDER.forEach((k, i) => {
+    const s = document.createElement('div');
+    s.className = 'kalka'; s.style.setProperty('--i', i);
+    s.innerHTML = `<span class="tab mono">${i + 1} ${TAB_NAME[k]} <b>${fmt(m.layers[k])}</b></span>`;
+    sheetsEl.appendChild(s); sheets[k] = s;
+  });
+
+  // the fight
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'st-svg', role: 'img' });
+  view.prepend(svg);
+  // on narrow screens names are hidden, so crop the empty edges and let the figures grow
+  const narrow = window.matchMedia('(max-width: 899px)');
+  const fitView = () => svg.setAttribute('viewBox', narrow.matches ? `110 10 790 ${GROUND + 15}` : `0 0 ${W} ${H}`);
+  fitView(); narrow.addEventListener('change', fitView);
+  el('line', { x1: 20, y1: GROUND + 1, x2: W - 20, y2: GROUND + 1, class: 'ground' }, svg);
+  for (let x = 20; x <= W - 20; x += 40) el('line', { x1: x, y1: GROUND + 1, x2: x - 10, y2: GROUND + 11, class: 'hatch' }, svg);
+  const frontLine = el('line', { y1: 32, y2: GROUND, class: 'front' }, svg);
+  const frontTxt = el('text', { y: 22, class: 'front-t', 'text-anchor': 'middle' }, svg);
+  const arrow = el('g', { class: 'counter-arrow', opacity: 0 }, svg);
+  const arrowPath = el('path', {}, arrow), arrowTxt = el('text', { 'text-anchor': 'middle' }, arrow);
+  const dust = el('g', { class: 'dust', opacity: 0 }, svg);
+  for (let i = 0; i < 7; i++) {
+    const a = rad(-90 + (i - 3) * 24);
+    el('line', { x1: 14 * Math.cos(a), y1: 14 * Math.sin(a) - 30, x2: 30 * Math.cos(a), y2: 30 * Math.sin(a) - 30 }, dust);
+  }
+  const figs = [...m.blue.players.map((p, i) => new Figure(svg, 'blue', p, i)), ...m.red.players.map((p, i) => new Figure(svg, 'red', p, i))];
+
+  // 100 close games
+  const cells = Array.from({ length: 100 }, (_, i) => {
+    const c = document.createElement('i');
+    if (i === 0) c.className = 'this';
+    return gridEl.appendChild(c);
+  });
+
+  let raf = 0;
+  const loop = (now) => { let busy = false; figs.forEach((f) => { if (f.tick(now)) busy = true; }); raf = busy ? requestAnimationFrame(loop) : 0; };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+
+  function positions(p) {
+    const front = 200 + 6 * p;
+    const sb = Math.min(64, (front - 80) / 4), sr = Math.min(64, (W - 80 - front) / 4);
+    return { front, x: (f) => (f.side === 'blue' ? front - 50 - (4 - f.idx) * sb : front + 50 + (4 - f.idx) * sr) };
+  }
+
+  function layout(instant) {
+    const p = blueP(), { front, x } = positions(p);
+    const champs = layers.has('champions');
+    const ts = layers.has('teams') ? Math.max(-0.2, Math.min(0.2, m.layers.teams / 80)) : 0;
+    figs.forEach((f, i) => {
+      const scale = 1 + (f.side === 'blue' ? ts : -ts);
+      f.score.textContent = champs ? fmt(f.value) : '';
+      f.score.setAttribute('class', 'score' + (champs && f.value > 0.3 ? ' good ' + f.side : ''));
+      f.to({ x: x(f), y: 0, scale, op: champs && f.value < -0.3 ? 0.4 : 1, pose: POSES.idle }, instant ? 0 : D(700), champs && !instant ? D(i * 60) : 0);
+    });
+    frontLine.setAttribute('x1', front); frontLine.setAttribute('x2', front);
+    frontTxt.setAttribute('x', front); frontTxt.textContent = p.toFixed(1) + '%';
+    const c = m.layers.counters;
+    if (layers.has('counters')) {
+      const fromBlue = c > 0, y = 74;
+      const x1 = fromBlue ? front - 170 : front + 170, x2 = fromBlue ? front + 120 : front - 120, h = fromBlue ? -12 : 12;
+      arrowPath.setAttribute('d', `M${x1} ${y} Q${front} ${y - 26} ${x2} ${y} m${h} -7 l${-h} 7 l${h} 6`);
+      arrowTxt.setAttribute('x', front); arrowTxt.setAttribute('y', y + 30);
+      arrowTxt.textContent = `counters ${fmt(Math.abs(c))} for ${fromBlue ? m.blue.short : m.red.short}`;
+      arrow.setAttribute('opacity', 1);
+    } else arrow.setAttribute('opacity', 0);
+    dust.setAttribute('opacity', 0);
+    bScore.textContent = `${m.blue.short} ${p.toFixed(1)}%`;
+    rScore.textContent = `${m.red.short} ${(100 - p).toFixed(1)}%`;
+    fill.style.width = p + '%';
+    ORDER.forEach((k) => sheets[k].classList.toggle('on', layers.has(k)));
+    const last = [...ORDER].reverse().find((k) => layers.has(k));
+    stateEl.textContent = last ? `${layers.size} of 4 sheets · ${SHEET_NAME[last]}` : 'no information yet';
+    svg.setAttribute('aria-label', `${m.blue.name} against ${m.red.name}. With ${layers.size} of 4 layers the model gives ${m.blue.short} ${p.toFixed(1)}%.`);
+    kick();
+  }
+
+  function play() {
+    played = true; clearTimers();
+    const p = blueP(), { front } = positions(p);
+    const winner = m.blueWon ? 'blue' : 'red';
+    const Wn = figs.filter((f) => f.side === winner), Ls = figs.filter((f) => f.side !== winner);
+    const toward = (f, dx) => f.s.x + f.dir * dx;
+    playBtn.hidden = true;
+    if (reduceMotion()) {
+      Wn.forEach((f) => f.to({ pose: POSES.win }, 0));
+      Ls.forEach((f) => f.to({ pose: POSES.down, op: 0.5 }, 0));
+    } else {
+      figs.forEach((f) => f.to({ x: toward(f, 14), pose: POSES.step }, 300));
+      [[Wn, Ls], [Ls, Wn], [Wn, Ls]].forEach(([a, b], k) => {
+        later(() => {
+          a.forEach((f) => f.to({ x: toward(f, 8), pose: POSES.strike }, 180));
+          b.forEach((f) => f.to({ x: toward(f, -10), pose: POSES.hit }, 200));
+          dust.setAttribute('transform', `translate(${front} ${GROUND})`); dust.setAttribute('opacity', 1);
+          later(() => dust.setAttribute('opacity', 0), 220);
+          later(() => { figs.forEach((f) => f.to({ pose: POSES.step }, 180)); kick(); }, 220);
+          kick();
+        }, 320 + k * 420);
+      });
+      later(() => {
+        Ls.forEach((f, i) => f.to({ x: toward(f, -16), pose: POSES.down, op: 0.5 }, 500, i * 50));
+        Wn.forEach((f, i) => f.to({ pose: POSES.win }, 450, i * 50));
+        kick();
+      }, 1580);
+    }
+    later(() => {
+      verdict.innerHTML = `Model: <strong>${m.red.short} ${(100 - p).toFixed(1)}%</strong> · Reality: <strong>${(m.blueWon ? m.blue : m.red).short} won</strong>, and took the series 3–2.`;
+      playBtn.textContent = 'Replay'; playBtn.hidden = false;
+    }, 1900);
+    kick();
+  }
+  playBtn.addEventListener('click', () => { if (played) { played = false; verdict.textContent = ''; layout(); later(play, 500); } else play(); });
+
+  function setGrid(lit) {
+    cells.forEach((c, i) => {
+      const on = lit && i < 56;
+      if (!on) { c.classList.remove('on'); return; }
+      if (reduceMotion()) c.classList.add('on'); else later(() => c.classList.add('on'), i * 24);
+    });
+  }
+
+  // public: called by the story as it scrolls
+  function setState(state) {
+    clearTimers();
+    const prevMode = mode;
+    if (state.mode === 'grid') {
+      mode = 'grid';
+      root.classList.add('is-grid');
+      stateEl.textContent = state.lit ? '56 of 100 close games' : 'this game is one of many';
+      setGrid(!!state.lit);
+      playBtn.hidden = true;
+      return;
+    }
+    mode = 'fight';
+    root.classList.remove('is-grid');
+    if (prevMode === 'grid') setGrid(false);
+    layers = new Set(state.layers);
+    played = false; verdict.textContent = '';
+    layout(false);
+    playBtn.textContent = 'Play the game';
+    playBtn.hidden = !state.play;
+  }
+
+  layout(true);
+  return { setState };
+}
