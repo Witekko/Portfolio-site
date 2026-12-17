@@ -372,6 +372,7 @@ async function init() {
     try { localStorage.setItem(MET_KEY, '1'); } catch { /* private mode */ }
     syncEnd();
     if (gameTarget === 1) stopGame();
+    if (inspectTarget === 1) closeInspect(true);   // a project's side panel must not stay over the ride
     lastFocus = document.activeElement;
     aboutFrom = Math.round(fDisp);
     portal = journey && fDisp > 1.5 ? 'robot' : 'face';   // past the head (projects, the business card): through the robot

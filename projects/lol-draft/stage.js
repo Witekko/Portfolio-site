@@ -304,8 +304,6 @@ export function mountStage(root, reduceMotion) {
     cross.classList.remove('on');
     root.classList.remove('is-playing'); legend.textContent = LEGEND; legend.hidden = false;
     bScore.classList.remove('won'); rScore.classList.remove('won');
-    // the sheet lands: the map underneath gives a little
-    if (anim) later(() => { mainEl.classList.remove('thud'); void mainEl.offsetWidth; mainEl.classList.add('thud'); }, SLIDE * 0.75);
     const from = shownP;
     tween(anim ? MOVE : 450, start, (t) => showP(lerp(from, p, easeInOut(t))));
     moveFront(fOf(p), anim ? MOVE : 450, start);
