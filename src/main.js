@@ -32,7 +32,7 @@ import { createJourney } from './journey.js';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isSmall = () => innerWidth <= 860;
 const isTouch = matchMedia('(hover: none)').matches;
-const N = isSmall() ? 28000 : 60000;
+const N = isSmall() ? 28000 : 66000;
 
 // Intro timeline (s)
 const T_DELAY = 0.4, T_WRITE = 2.6, T_HOLD = 0.4, T_MORPH = 2.6;
@@ -42,13 +42,20 @@ const NP = document.querySelectorAll('.project').length;
 const LAST = NP + 2;
 // Viewport without the scrollbar: the WebGL canvas and the CSS3D card layer must agree on it,
 // or the HTML cards drift a few px out of their WebGL frames (innerWidth includes the scrollbar).
-const viewW = () => document.documentElement.clientWidth;
+// (The <html> box, not clientWidth: that one grows by the scrollbar's width while scrolling is locked.)
+const viewW = () => Math.round(document.documentElement.getBoundingClientRect().width);
 const viewH = () => document.documentElement.clientHeight;
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smoothstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const easeInOut = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const easeInOutSine = (x) => -(Math.cos(Math.PI * x) - 1) / 2;
+/** A critically damped spring with a speed limit: gets going as softly as it arrives. Returns [value, velocity]. */
+function follow(x, goal, v, time, max, dt) {
+  const w = 2 / time, k = w * dt, decay = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k);
+  const d = Math.max(-max * time, Math.min(max * time, x - goal)), j = (v + w * d) * dt;
+  return [x - d + (d + j) * decay, (v - w * j) * decay];
+}
 const gaussian = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 
 const $ = (s) => document.querySelector(s);
@@ -74,6 +81,8 @@ const vertexShader = /* glsl */`
   uniform float uFlight;   // how far particles bow out while travelling
   uniform float uSize;
   uniform float uAlphaMul; // dims the shape when it becomes a backdrop
+  uniform float uTime;
+  uniform vec2 uLoose;     // 1 where the "from" / "to" shape is the head: its loose sparks drift away
 
   attribute vec4 aFrom;    // xyz + alpha
   attribute vec4 aTo;
@@ -81,6 +90,7 @@ const vertexShader = /* glsl */`
   attribute vec3 aColTo;
   attribute vec4 aData;    // x: random, y: left→right order, z: size, w: writing rank
   attribute vec3 aDrift;
+  attribute float aLoose;  // 1: a spark that comes off the head's surroundings and fades into the page
 
   varying vec3  vColor;
   varying float vAlpha;
@@ -92,6 +102,17 @@ const vertexShader = /* glsl */`
 
     vec3 pos = mix(aFrom.xyz, aTo.xyz, e) + aDrift * sin(e * 3.14159) * uFlight;
 
+    // Loose sparks: they start where the photo's own sparks are and float outwards, slower and
+    // fainter the further they get, so the portrait has no edge.
+    float loose = aLoose * mix(uLoose.x, uLoose.y, e);
+    float way = fract(aData.x * 7.31 + uTime * (0.018 + 0.022 * aData.z * aData.x));
+    vec2 dir = normalize(vec2(pos.x * 1.7, pos.y + 0.08) + 1e-4);
+    float reach = (0.16 + 0.5 * fract(aData.x * 91.7)) * (1.0 - (1.0 - way) * (1.0 - way));
+    float curl = sin(way * 5.0 + aData.x * 40.0 + uTime * 0.2) * 0.07 * way;
+    pos.xy += loose * (dir * reach + vec2(-dir.y, dir.x) * curl);
+    pos.z += loose * (fract(aData.x * 53.1) - 0.5) * 0.5 * way;
+    float fade = smoothstep(0.0, 0.12, way) * (1.0 - smoothstep(0.25, 1.0, way));
+
     // Writing: ink appears behind a glowing pen tip.
     float written = smoothstep(aData.w - 0.002, aData.w, uWrite);
     float writtenTo = smoothstep(aData.w - 0.002, aData.w, uWriteTo);
@@ -100,7 +121,7 @@ const vertexShader = /* glsl */`
               + exp(-pow((uWriteTo - aData.w) * 90.0, 2.0)) * step(aData.w, uWriteTo) * step(uWriteTo, 0.999) * step(0.001, uWriteTo) * e;
 
     vColor = mix(aColFrom, aColTo, smoothstep(0.1, 0.9, e)) + pen * vec3(0.5, 0.35, 0.2);
-    vAlpha = (mix(aFrom.w * written, aTo.w * writtenTo, e) + pen * 0.5) * uAlphaMul;
+    vAlpha = (mix(aFrom.w * written, aTo.w * writtenTo, e) + pen * 0.5) * uAlphaMul * mix(1.0, fade, loose);
 
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mv;
@@ -171,6 +192,7 @@ async function init() {
   const aTo = new THREE.BufferAttribute(new Float32Array(N * 4), 4);
   const aColFrom = new THREE.BufferAttribute(new Float32Array(N * 3), 3);
   const aColTo = new THREE.BufferAttribute(new Float32Array(N * 3), 3);
+  const loose = formations[1].rank;   // the head's loose sparks (no other shape has any)
   const data = new Float32Array(N * 4), drift = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
     data[i * 4] = Math.random();
@@ -187,6 +209,7 @@ async function init() {
   geo.setAttribute('aColTo', aColTo);
   geo.setAttribute('aData', new THREE.BufferAttribute(data, 4));
   geo.setAttribute('aDrift', new THREE.BufferAttribute(drift, 3));
+  geo.setAttribute('aLoose', new THREE.BufferAttribute(loose, 1));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 10);
 
   let pair = '';
@@ -195,6 +218,7 @@ async function init() {
     if (key === pair) return;
     pair = key;
     const fa = get(a), fb = get(b);
+    uniforms.uLoose.value.set(a === 1 ? 1 : 0, b === 1 ? 1 : 0);
     aFrom.array.set(fa.pos); aColFrom.array.set(fa.col);
     aTo.array.set(fb.pos); aColTo.array.set(fb.col);
     aFrom.needsUpdate = aTo.needsUpdate = aColFrom.needsUpdate = aColTo.needsUpdate = true;
@@ -203,6 +227,7 @@ async function init() {
   const uniforms = {
     uMix: { value: 0 }, uWrite: { value: reduceMotion ? 1 : 0 }, uWriteTo: { value: 1 },
     uFlight: { value: 0.1 }, uSize: { value: 1 }, uAlphaMul: { value: 1 },
+    uTime: { value: 0 }, uLoose: { value: new THREE.Vector2() },
   };
   // depthTest on: the robot and the card faces (which write depth) hide the particles behind them.
   const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, depthTest: true });
@@ -725,7 +750,7 @@ async function init() {
 
   // The arm's own position in the story (pArm). It follows the scroll, except on far jumps.
   let pArm = -0.5, jump = null;
-  let last = start, fDisp = 0, pDisp = -1, rotX = 0, rotY = 0, activeScene = -1, hintMode = '';
+  let last = start, fDisp = 0, pDisp = -1, rotX = 0, rotY = 0, velX = 0, velY = 0, look = 0, activeScene = -1, hintMode = '';
 
   /* ---- Intro cooldown: the page stays on the first screen until the head is built ----
      Trying to scroll (or clicking an in-page link) speeds the intro up instead; a link
@@ -918,11 +943,15 @@ async function init() {
     else if (fDisp < 1.5) {
       // The head turns toward the cursor anywhere on the first screen, not only over the face
       // (clicking still needs the face). tanh: quick to react near the head, eases out toward the edges.
-      if (pointerSeen && intro >= 1 && !reduceMotion) { ty = Math.tanh(local.x / 0.8) * 0.45; tx = -Math.tanh((local.y - 0.1) / 0.7) * 0.25; }
+      // It starts looking while it is still being built, and only gradually: no snap toward the mouse at the end.
+      // (And the same when the mouse first moves later.)
+      look = intro < 0.5 || !pointerSeen ? 0 : Math.min(1, look + dt / 2.4);
+      if (pointerSeen && !reduceMotion) { const l = easeInOutSine(look); ty = Math.tanh(local.x / 0.8) * 0.45 * l; tx = -Math.tanh((local.y - 0.1) / 0.7) * 0.25 * l; }
     } else if (fDisp > LAST - 0.6) { /* contact: the signature sits still so the robot can write on it */ }
     else if (!reduceMotion) { ty = Math.sin(t * 0.35) * 0.45 + ndc.x * 0.3; tx = -ndc.y * 0.12; }
-    const k = reduceMotion ? 1 : Math.min(1, dt * 4);
-    rotY += (ty - rotY) * k; rotX += (tx - rotX) * k;
+    if (reduceMotion) { rotX = tx; rotY = ty; }
+    else { [rotX, velX] = follow(rotX, tx, velX, 0.4, 0.8, dt); [rotY, velY] = follow(rotY, ty, velY, 0.4, 0.8, dt); }
+    uniforms.uTime.value = reduceMotion ? 0 : t;
     points.rotation.set(rotX, rotY, 0);
 
     // Projects: the particle shape steps back and dims, it becomes the backdrop.

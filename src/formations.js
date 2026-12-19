@@ -144,7 +144,9 @@ export function portrait(N, img, depthImg) {
       if (l < 0.03) continue;
       if (l < 0.14 && R() > l / 0.14) continue;
       const u = x / cols, v = y / rows;
-      const edge = smoothstep(0, 0.1, u) * smoothstep(1, 0.9, u) * smoothstep(0, 0.05, v) * smoothstep(1, 0.92, v);
+      // The photo ends in a wide, uneven fade, so its frame never shows.
+      const wob = 0.05 * (Math.sin(v * 11) + Math.sin(v * 23 + 1.3)), wov = 0.03 * (Math.sin(u * 9 + 2) + Math.sin(u * 21));
+      const edge = smoothstep(0, 0.2, u + wob) * smoothstep(1, 0.8, u + wob) * smoothstep(0, 0.08, v) * smoothstep(1, 0.84, v + wov);
       const alpha = edge * smoothstep(0.02, 0.22, l);
       if (alpha < 0.02) continue;
       const d = dp[i] / 255;                      // near = bright
@@ -152,16 +154,24 @@ export function portrait(N, img, depthImg) {
     }
   }
 
-  const cell = 1 / rows;
+  // Sparks and smoke to the sides of the head: from here some particles float off into the page (main.js, aLoose).
+  const sparks = cand.filter(([u, v, l, , d]) => l > 0.1 && Math.abs(u - 0.5) > 0.26 && v > 0.12 && (d < 0.5 || v > 0.62));
+  const S = 1.12;   // the head gets a little more room than the other shapes
+  const cell = 1 / rows, share = N > 40000 ? 0.11 : 0.06;   // fewer on phones: the face needs its points
   return build(N, [{
-    w: 1,
-    fn: (k) => {
-      // Spread N particles over the candidates; reuse with a small offset if needed.
-      const [u, v, l, alpha, d, r, g, b] = cand[Math.floor((k / N) * cand.length + R()) % cand.length];
+    w: share,
+    fn: () => {
+      const [u, v, l, alpha, , r, g, b] = sparks[Math.floor(R() * sparks.length)];
+      return [((u - 0.5) * width + jit(0.02)) * S, (0.5 - v + jit(0.02)) * S, -0.09 + jit(0.1), grade(r, g, b, l), Math.max(alpha, 0.35), 1];
+    },
+  }, {
+    w: 1 - share,
+    fn: (k, count) => {
+      // Spread the rest over the candidates; reuse with a small offset if needed.
+      const [u, v, l, alpha, d, r, g, b] = cand[Math.floor((k / count) * cand.length + R()) % cand.length];
       // Head and shoulders get real relief; the spark-filled background stays just behind the head.
       // (With its true depth it sat far back and swung across the face when the head turned.)
       const z = (Math.max(d, 0.58) - 0.74) * 0.6;
-      const S = 1.12;   // the head gets a little more room than the other shapes
       return [((u - 0.5) * width + jit(cell)) * S, (0.5 - v + jit(cell)) * S, z + jit(0.004), grade(r, g, b, l), alpha];
     },
   }]);

@@ -18,6 +18,9 @@
 html { color-scheme: dark; scroll-behavior: smooth; }
 /* Nothing may scroll the page sideways (the 3D card layer is huge before it is clipped). */
 html, body { overflow-x: clip; }
+/* The scrollbar's place is kept while scrolling is locked (intro, ride, games): without it the page
+   got narrower the moment the bar came back, and the head jumped. */
+html { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 /* Light follows the story (main.js sets --warm and --cool): cool blue around the head,
