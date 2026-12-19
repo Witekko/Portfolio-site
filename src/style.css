@@ -401,10 +401,11 @@ html.is-game, html.is-game body { touch-action: none; overscroll-behavior: none;
 .cookies-text { margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: #dbe5f7; text-wrap: pretty; }
 .cookies-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .cookies-actions .btn { min-height: 42px; padding: 0 18px; font-size: 15px; }
-.cookie-link { margin: 10px 0 0; font-size: 13px; }
+/* The last line of the page: cookies, and the author of the robot arm's model. */
+.legal { position: absolute; left: var(--pad); right: var(--pad); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.legal p { margin: 0; }
 .cookie-link a { color: var(--muted); text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .cookie-link a:hover { color: var(--ink); text-decoration: underline; } }
-.credit-link { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .credit-link a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .credit-link a:hover { color: var(--ink); } }
 @media (max-width: 860px) {
@@ -489,14 +490,16 @@ html.is-game, html.is-game body { touch-action: none; overscroll-behavior: none;
   .hint.is-cue::before { display: none; }
   .project { min-height: 160svh; }
   .project .copy { top: auto; bottom: 16px; padding: 20px; margin-top: 52svh; border-radius: 16px; background: rgba(5, 11, 26, .82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  .contact .copy { padding: 20px; border-radius: 16px; background: rgba(5, 11, 26, .86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .contact .copy { padding: 16px 20px; border-radius: 16px; background: rgba(5, 11, 26, .86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   .contact .actions .btn, .end-meet { padding: 0 16px; }
   .contact .actions { flex-wrap: nowrap; gap: 10px; }
   .contact .actions .btn { white-space: nowrap; }
-  .scene.contact { padding-bottom: 16px; }
-  .contact .cookie-link, .contact .credit-link { display: inline; font-size: 12px; }
-  .contact .credit-link { margin-left: 10px; }
-  .contact .end-meet, .contact .replay { display: flex; width: fit-content; margin-bottom: 8px; }
+  /* The last lines under the copy; tight, so the copy stays clear of the business card above it. */
+  .scene.contact { padding-bottom: 58px; }
+  .legal { display: block; bottom: max(12px, env(safe-area-inset-bottom)); }
+  .legal p { display: inline; }
+  .legal .cookie-link { margin-right: 10px; }
+  .contact .end-meet, .contact .replay { display: flex; width: fit-content; margin-top: 12px; }
   .about::before { width: 100%; background: linear-gradient(to bottom, transparent 20svh, rgba(5, 11, 26, .82) 48svh); }
   .about-inner { padding: 0 18px 14svh; }
   .chapter { justify-content: flex-end; padding-bottom: 8svh; }
@@ -551,3 +554,14 @@ html.is-game, html.is-game body { touch-action: none; overscroll-behavior: none;
 .sound-panel input { width: 100%; accent-color: var(--hot); cursor: pointer; }
 @media (max-width: 860px) { .sound-toggle .mono { display: none; } }
 @media (hover: none) { .sound-panel { display: none; } }
+
+/* Short phone screens (browser bars showing): a tighter Contact, so the business card stays in view. */
+@media (max-width: 860px) and (max-height: 760px) {
+  .contact .copy { padding-top: 14px; padding-bottom: 14px; }
+  .contact .eyebrow { margin-bottom: 8px; }
+  .contact h2 { font-size: clamp(24px, 7.6vw, 32px); }
+  .contact .desc { margin-top: 10px; font-size: 15px; line-height: 1.45; }
+  .contact .actions { margin-top: 14px; }
+  .contact .btn { min-height: 44px; }
+  .contact .end-meet, .contact .replay { margin-top: 10px; }
+}
