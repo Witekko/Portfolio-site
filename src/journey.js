@@ -800,7 +800,7 @@ function buildRobot() {
     add(new THREE.BoxGeometry(0.0062, 0.0025, 0.042), hot, sx * 0.075, 0.1135, 0.118);
     for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(0.0012, 0.0022, 0.03), dark, sx * 0.0773, 0.074 + k * 0.008, 0.118);
   });
-  add(new THREE.BoxGeometry(0.01, 0.006, 0.01), carbon, 0, 0.117, 0.13);
+  const pod = add(new THREE.BoxGeometry(0.01, 0.006, 0.01), carbon, 0, 0.117, 0.13);   // the DRS actuator, on the flap
   const mark = document.createElement('canvas');
   mark.width = 256; mark.height = 64;
   const mc = mark.getContext('2d');
@@ -822,9 +822,21 @@ function buildRobot() {
   glow.position.set(0, 0.05, -0.24);
   g.add(glow);
 
+  // DRS: at speed the flap swings flat and up, opening the slot over the main plane (quick,
+  // like the actuator); it closes again when the car slows down (a gap between the two speeds
+  // so it does not flutter).
+  let drsOn = false, drsOpen = 0;
   return {
     g,
     wheels,
+    drs(v, dt) {
+      if (!drsOn && v > VMAX * 0.7) drsOn = true;
+      else if (drsOn && v < VMAX * 0.5) drsOn = false;
+      drsOpen += ((drsOn ? 1 : 0) - drsOpen) * Math.min(1, dt * 12);
+      flap.rotation.x = -0.45 + 0.47 * drsOpen;
+      flap.position.y = 0.112 + 0.008 * drsOpen;
+      pod.position.y = 0.117 + 0.008 * drsOpen;
+    },
     /** The line under the sensor bar: off = −1 … 1 across it (the turn pushes it to one side). */
     sense(off, t) {
       const p = (NIR - 1) / 2 * (1 + Math.max(-1, Math.min(1, off)));
@@ -1455,6 +1467,7 @@ export function createJourney({ small = false, audio = null, root, onFinish = nu
       robot.g.position.y = LIFT + Math.abs(v) * 0.0012 * Math.sin(t * 40);
       robot.wheels.forEach((wh) => { wh.rotation.x -= (v * dt) / 0.045; });
       robot.sense(-lean / 0.3, t);
+      robot.drs(v, dt);
 
       // Stations assemble as you come near.
       stations.forEach((x) => { x.uniforms.uK.value = smoothstep(x.s - 7.5 * K, x.s - 3 * K, s); });
