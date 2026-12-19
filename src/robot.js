@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createBusinessCard } from './card.js';
 import { createArm } from './arm.js';
 
 export const CARD_W = 1.8, CARD_H = 1.125;
@@ -51,7 +52,8 @@ const BC_SCALE = 1.6;   // it grows as it is lifted, to the size of a presented 
 const BC_W = 1.3, BC_H = 0.76;                                        // the business card
 const BC_REST = 0.78;   // smaller while it waits in its stand, so it stays clear of the cup and the magazine
 const BC_TOP = new THREE.Vector3(innerWidth <= 860 ? -1.02 : -1.25, FLOOR_Y + 0.07 + BC_H * BC_REST, -0.5);  // its top edge, standing in the stand
-const Q_STAND = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.22, Math.PI + 0.35, 0, 'YXZ'));   // its back to the visitor
+const BC_LEAN = 0.22, BC_YAW = 0.35;   // how it leans and turns in the stand
+const Q_STAND = new THREE.Quaternion().setFromEuler(new THREE.Euler(BC_LEAN, Math.PI + BC_YAW, 0, 'YXZ'));   // its back to the visitor
 const BC_SHOW = new THREE.Vector3(-0.1, (innerWidth <= 860 ? 0 : 0.25) + (BC_SCALE * BC_H) / 2, 1.05);   // top edge; the card's centre sits where project cards are shown
 const Q_SHOW = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.03, -0.16, 0, 'YXZ'));
 // Tic-Tac-Toe, on its own clock (seconds): put the card back, take the pen, wait by the board.
@@ -125,106 +127,6 @@ function buildPen(stage) {
   return pen;
 }
 
-/** The business card and the little stand it waits in, next to the cup. Origin: its top edge. */
-// The links on the business card (the same as the buttons in Contact).
-const CARD_LINKS = [
-  { label: 'LinkedIn', url: 'https://www.linkedin.com/in/witold-korzeniewski-64a56b27b/', primary: true },
-  { label: 'GitHub', url: 'https://github.com/Witekko/' },
-];
-function buildBusinessCard(stage) {
-  const stand = new THREE.Group();
-  const foot = m(new RoundedBoxGeometry(0.36, 0.05, 0.2, 2, 0.015), mat.dark);
-  foot.position.set(0, 0.025, 0);
-  const lip = m(new THREE.BoxGeometry(0.3, 0.012, 0.012), mat.hot);
-  lip.position.set(0, 0.055, 0.075);
-  stand.add(foot, lip);
-  stand.position.set(BC_TOP.x, FLOOR_Y, BC_TOP.z);
-  stand.rotation.y = 0.35;
-  stage.add(stand);
-
-  const W = 1024, H = Math.round(1024 * BC_H / BC_W), cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
-  let hover = -1;
-  const rects = [];   // where each link is drawn, in canvas pixels
-  const draw = () => {
-    const c = cv.getContext('2d');
-    const css = getComputedStyle(document.documentElement);
-    const sans = css.getPropertyValue('--sans').trim() || 'system-ui, sans-serif';
-    const mono = css.getPropertyValue('--mono').trim() || 'monospace';
-    c.clearRect(0, 0, W, H);
-    c.fillStyle = '#0a1330'; c.fillRect(0, 0, W, H);
-    c.lineWidth = 8; c.strokeStyle = 'rgba(140, 178, 255, 0.6)'; c.strokeRect(4, 4, W - 8, H - 8);   // the outline
-    c.fillStyle = '#ff8a3d'; c.fillRect(0, 0, 14, H);
-    c.textBaseline = 'alphabetic';
-    c.fillStyle = '#ff8a3d'; c.font = `500 34px ${mono}`; c.fillText('wk_', 64, 92);
-    c.fillStyle = '#eef3ff'; c.font = `600 70px ${sans}`; c.fillText('Witold Korzeniewski', 64, 236);
-    c.fillStyle = '#c3d0e8'; c.font = `400 40px ${sans}`;
-    c.fillText('Industrial data engineer,', 64, 306);
-    c.fillText('moving into machine learning.', 64, 356);
-    c.fillStyle = '#93a6c8'; c.font = `500 30px ${mono}`;
-    c.fillText('Wrocław, Poland', 64, H - 58);
-    // The links: pill buttons, right-aligned, so they read as something to click.
-    c.font = `600 32px ${sans}`;
-    let x = W - 56;
-    rects.length = 0;
-    [...CARD_LINKS].reverse().forEach((l) => {
-      const label = `${l.label} ↗`, tw = c.measureText(label).width, bw = tw + 56, bh = 66, y = H - 58 - 46;
-      x -= bw;
-      const i = CARD_LINKS.indexOf(l), on = hover === i;
-      c.beginPath(); c.roundRect(x, y, bw, bh, bh / 2);
-      if (l.primary) { c.fillStyle = on ? '#ffa264' : '#ff8a3d'; c.fill(); }
-      else { c.fillStyle = on ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0)'; c.fill(); c.lineWidth = 3; c.strokeStyle = on ? 'rgba(200,220,255,0.7)' : 'rgba(140,175,235,0.45)'; c.stroke(); }
-      c.fillStyle = l.primary ? '#1a0a00' : '#eef3ff';
-      c.fillText(label, x + 28, y + 44);
-      rects[i] = { x, y, w: bw, h: bh, url: l.url };
-      x -= 18;
-    });
-    tex.needsUpdate = true;
-  };
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  const card = new THREE.Group();
-  const back = m(new RoundedBoxGeometry(BC_W + 0.03, BC_H + 0.03, 0.02, 2, 0.01), mat.cardBack);
-  back.position.y = -BC_H / 2;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(BC_W, BC_H), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-  face.position.set(0, -BC_H / 2, 0.018);
-  // The back: just the mark. The name is for the end.
-  const bv = document.createElement('canvas');
-  bv.width = W; bv.height = H;
-  const bt = new THREE.CanvasTexture(bv);
-  bt.colorSpace = THREE.SRGBColorSpace;
-  const drawBack = () => {
-    const c = bv.getContext('2d');
-    const mono = getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || 'monospace';
-    c.fillStyle = '#0a1330'; c.fillRect(0, 0, W, H);
-    c.lineWidth = 8; c.strokeStyle = 'rgba(140, 178, 255, 0.6)'; c.strokeRect(4, 4, W - 8, H - 8);   // the outline
-    c.fillStyle = '#ff8a3d'; c.fillRect(W - 14, 0, 14, H);
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(255, 138, 61, 0.55)'; c.font = `500 120px ${mono}`; c.fillText('wk_', W / 2, H / 2);
-    bt.needsUpdate = true;
-  };
-  drawBack();
-  document.fonts?.ready.then(drawBack);
-  const rear = new THREE.Mesh(new THREE.PlaneGeometry(BC_W, BC_H), new THREE.MeshBasicMaterial({ map: bt, toneMapped: false }));
-  rear.position.set(0, -BC_H / 2, -0.018);
-  rear.rotation.y = Math.PI;
-  card.add(back, face, rear);
-  stage.add(card);
-  draw();
-  document.fonts?.ready.then(draw);   // the web fonts may arrive after the first draw
-  return {
-    card, face,
-    /** The link at a point of the face (uv, 0..1 from the bottom left), or null. */
-    linkAt(uv) {
-      const px = uv.x * W, py = (1 - uv.y) * H;
-      return rects.find((r) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) ?? null;
-    },
-    setHover(i) { if (i !== hover) { hover = i; draw(); } },
-    index: (r) => rects.indexOf(r),
-  };
-}
-
 /* ------------------------------------------------------------------ cards -- */
 
 function buildCard(stage, cssScene, item, k) {
@@ -296,7 +198,7 @@ export function createRobotStage(items, cssScene) {
   const arm = createArm(stage, BASE, mat);
   buildMagazine(stage, items.length);
   const pen = buildPen(stage);
-  const bc = buildBusinessCard(stage);
+  const bc = createBusinessCard(stage, mat, { w: BC_W, h: BC_H, at: BC_TOP, lean: BC_LEAN, yaw: BC_YAW, floor: FLOOR_Y, restScale: BC_REST });
   const bcard = bc.card;
   const parkCardBC = () => { bcard.position.copy(BC_TOP); bcard.quaternion.copy(Q_STAND); };
   parkCardBC();
@@ -445,6 +347,7 @@ export function createRobotStage(items, cssScene) {
         const b = clamp01(seq.t - CARD_SHOWN);
         pose.attach.x += Math.sin(t * 1.1) * 0.015 * b;
         pose.attach.y += Math.sin(t * 0.8) * 0.02 * b;
+        pose.q.multiply(tiltQ.setFromEuler(tiltE.set(0, Math.sin(t * 0.55) * 0.02 * b, 0)));   // a slow turn keeps the foil alive
       }
     }
 
