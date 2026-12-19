@@ -404,6 +404,9 @@ html.is-game, html.is-game body { touch-action: none; overscroll-behavior: none;
 .cookie-link { margin: 10px 0 0; font-size: 13px; }
 .cookie-link a { color: var(--muted); text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .cookie-link a:hover { color: var(--ink); text-decoration: underline; } }
+.credit-link { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.credit-link a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .credit-link a:hover { color: var(--ink); } }
 @media (max-width: 860px) {
   .cookies { left: 12px; right: 12px; bottom: 12px; width: auto; padding: 12px 14px 14px; }
   .cookies-title { display: none; }
@@ -490,6 +493,10 @@ html.is-game, html.is-game body { touch-action: none; overscroll-behavior: none;
   .contact .actions .btn, .end-meet { padding: 0 16px; }
   .contact .actions { flex-wrap: nowrap; gap: 10px; }
   .contact .actions .btn { white-space: nowrap; }
+  .scene.contact { padding-bottom: 16px; }
+  .contact .cookie-link, .contact .credit-link { display: inline; font-size: 12px; }
+  .contact .credit-link { margin-left: 10px; }
+  .contact .end-meet, .contact .replay { display: flex; width: fit-content; margin-bottom: 8px; }
   .about::before { width: 100%; background: linear-gradient(to bottom, transparent 20svh, rgba(5, 11, 26, .82) 48svh); }
   .about-inner { padding: 0 18px 14svh; }
   .chapter { justify-content: flex-end; padding-bottom: 8svh; }

@@ -223,6 +223,7 @@ async function init() {
     html: el.dataset.card ? document.getElementById(el.dataset.card).innerHTML : null,
   })), cssScene);
   scene.add(robot.stage);
+  await Promise.race([robot.ready, new Promise((r) => setTimeout(r, 6000))]);   // the arm's model; late, it just drops in
   const dust = createDust(isSmall() ? 900 : 2200);
   scene.add(dust.points);
   const floor = createFloor({ y: FLOOR_Y, base: BASE, pool: { x: 1.0, z: -3 } });
@@ -241,7 +242,7 @@ async function init() {
   const base = { x: 0, y: 0, stageY: 0, stageDrop: 4, bgX: 0, bgY: 0, bgScale: 1, contactX: 0, contactY: 0, contactScale: 1 };
   const BG_DEPTH = 2.4;
   // Stage-space bounds of the robot cell: presented card (with its perspective growth) → arm → magazine.
-  const CELL = { xMin: -1.25, xMax: 2.25, yMin: -2.05, yMax: 1.5 };
+  const CELL = { xMin: -1.25, xMax: 2.25, yMin: -2.28, yMax: 1.5 };
   function layout() {
     const w = viewW(), h = viewH();
     // Both layers get the same explicit px size from the same (scrollbar-free) viewport,
@@ -258,7 +259,7 @@ async function init() {
       const rs = Math.min(1, visW / 2.9);
       robot.stage.scale.setScalar(rs);
       robot.stage.position.x = 0.15 * rs;
-      base.stageY = visH / 2 - visH * 0.27 - 0.25 * rs;   // keep the wrist clear of the nav
+      base.stageY = visH / 2 - visH * 0.27 - 0.47 * rs;   // keep the wrist clear of the nav
       base.bgX = base.x; base.bgY = base.y; base.bgScale = scale * 1.1;
       base.contactX = base.x; base.contactY = base.y; base.contactScale = scale;
     } else {

@@ -3,8 +3,8 @@
  * presents them to the viewer and puts them back, one after another. After the
  * last project it takes a pen from its cup and signs "Witold K.".
  *
- * - The arm is solved with inverse kinematics every frame: the gripper is
- *   driven along keyframed waypoints, and the shoulder/elbow angles follow.
+ * - The arm (arm.js) is solved with inverse kinematics every frame: the gripper
+ *   is driven along keyframed waypoints, and the six joints follow.
  * - Each card's face is a real HTML element (video/image) placed in 3D by
  *   CSS3DRenderer. In WebGL the card face is a "hole" (alpha 0, writes depth),
  *   so the HTML shows through, and the gripper or the magazine wall can still
@@ -15,17 +15,14 @@
 import * as THREE from 'three';
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createArm } from './arm.js';
 
 export const CARD_W = 1.8, CARD_H = 1.125;
 export const PX_W = 1280, PX_H = 800;   // card HTML size; rendered at 2× so it stays sharp up close
 
-const L1 = 1.85, L2 = 1.7;          // upper arm, forearm
-const SHOULDER_H = 0.5;
-const ROD = 0.42;                   // gripper attach point → wrist
-export const BASE = new THREE.Vector3(1.6, -1.95, -0.1);
 // The floor everything stands on (magazine, cup, the robot's base plate).
 export const FLOOR_Y = -2.03;
-const SHOULDER = BASE.clone().add(new THREE.Vector3(0, SHOULDER_H, 0));
+export const BASE = new THREE.Vector3(1.6, FLOOR_Y, 0.1);   // the arm's turning axis, on the floor
 
 const SLOT0 = new THREE.Vector3(1.0, -1.39, -0.56);   // centre of the front card in the magazine
 const SLOT_GAP = 0.14;
@@ -44,9 +41,6 @@ const Q_UPRIGHT = new THREE.Quaternion();
 // Writing on an upright plane from behind it: tip forward-down, wrist up and back.
 const Q_PEN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.22, 0, 0));
 const PEN_LIFT = 0.12;
-// After signing: a calm pose folded to the right, wrist left of the shoulder so the elbow
-// stays out to the right, well clear of the signature.
-const REST_GRIP = new THREE.Vector3(1.0, -0.9 - ROD, 0.0);
 
 // Ending, on its own clock (seconds): to the cup, take the pen, bring it to the first stroke.
 export const SIGN_START = 3.3;
@@ -58,7 +52,7 @@ const BC_W = 1.3, BC_H = 0.76;                                        // the bus
 const BC_REST = 0.78;   // smaller while it waits in its stand, so it stays clear of the cup and the magazine
 const BC_TOP = new THREE.Vector3(innerWidth <= 860 ? -1.02 : -1.25, FLOOR_Y + 0.07 + BC_H * BC_REST, -0.5);  // its top edge, standing in the stand
 const Q_STAND = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.22, Math.PI + 0.35, 0, 'YXZ'));   // its back to the visitor
-const BC_SHOW = new THREE.Vector3(-0.1, 0.25 + (BC_SCALE * BC_H) / 2, 1.05);   // top edge; the card's centre sits where project cards are shown
+const BC_SHOW = new THREE.Vector3(-0.1, (innerWidth <= 860 ? 0 : 0.25) + (BC_SCALE * BC_H) / 2, 1.05);   // top edge; the card's centre sits where project cards are shown
 const Q_SHOW = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.03, -0.16, 0, 'YXZ'));
 // Tic-Tac-Toe, on its own clock (seconds): put the card back, take the pen, wait by the board.
 // Running the clock backwards plays it in reverse (pen back in the cup, card back in hand).
@@ -82,108 +76,7 @@ const mat = {
 
 /* --------------------------------------------------------------- helpers -- */
 
-const tmpM = new THREE.Matrix4();
-const vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3();
-
-/** Places a mesh whose local Y runs from a to b, with its local Z along `axis`. */
-function placeLink(mesh, a, b, axis) {
-  vy.subVectors(b, a).normalize();
-  vx.crossVectors(vy, axis).normalize();
-  vz.crossVectors(vx, vy);
-  tmpM.makeBasis(vx, vy, vz);
-  mesh.quaternion.setFromRotationMatrix(tmpM);
-  mesh.position.addVectors(a, b).multiplyScalar(0.5);
-}
-/** Places a mesh with its local Y along `axis` (joint housings are cylinders). */
-function placeJoint(mesh, p, axis) {
-  vy.copy(axis);
-  vx.set(0, 1, 0).cross(vy).normalize();
-  vz.crossVectors(vx, vy);
-  tmpM.makeBasis(vx, vy, vz);
-  mesh.quaternion.setFromRotationMatrix(tmpM);
-  mesh.position.copy(p);
-}
 const m = (geo, material) => new THREE.Mesh(geo, material);
-
-/* ------------------------------------------------------------------ arm -- */
-
-function buildArm(stage) {
-  const parts = {};
-
-  // Pedestal down to the floor, on a wide, low base plate.
-  const pedestalH = BASE.y - FLOOR_Y;
-  const pedestal = m(new THREE.CylinderGeometry(0.36, 0.44, pedestalH, 48), mat.dark);
-  pedestal.position.set(BASE.x, BASE.y - pedestalH / 2, BASE.z);
-  const plate = m(new THREE.CylinderGeometry(0.5, 0.52, 0.03, 48), mat.dark);
-  plate.position.set(BASE.x, FLOOR_Y + 0.015, BASE.z);
-  stage.add(pedestal, plate);
-
-  parts.turret = new THREE.Group();
-  parts.turret.position.copy(BASE);
-  stage.add(parts.turret);
-  const turretBody = m(new THREE.CylinderGeometry(0.3, 0.34, SHOULDER_H, 48), mat.arm);
-  turretBody.position.y = SHOULDER_H / 2;
-  parts.turret.add(turretBody);
-  const ring = m(new THREE.TorusGeometry(0.345, 0.022, 12, 64), mat.hot);
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.04;
-  parts.turret.add(ring);
-
-  const housing = (r, len) => {
-    const g = new THREE.Group();
-    g.add(m(new THREE.CylinderGeometry(r, r, len, 40), mat.dark));
-    for (const s of [-1, 1]) {
-      const cap = m(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.03, 32), mat.hot);
-      cap.position.y = s * (len / 2 + 0.012);
-      g.add(cap);
-    }
-    stage.add(g);
-    return g;
-  };
-  parts.shoulder = housing(0.22, 0.5);
-  parts.elbow = housing(0.17, 0.4);
-
-  parts.upper = m(new RoundedBoxGeometry(0.28, L1, 0.32, 4, 0.08), mat.arm);
-  parts.fore = m(new RoundedBoxGeometry(0.2, L2, 0.24, 4, 0.06), mat.arm);
-  stage.add(parts.upper, parts.fore);
-
-  parts.wrist = m(new THREE.SphereGeometry(0.13, 32, 16), mat.dark);
-  stage.add(parts.wrist);
-
-  // Gripper: its origin is the grip point (a card's top-edge centre, or the pen's grip).
-  parts.tool = new THREE.Group();
-  stage.add(parts.tool);
-  const rod = m(new THREE.CylinderGeometry(0.045, 0.045, ROD - 0.1, 20), mat.steel);
-  rod.position.y = 0.1 + (ROD - 0.1) / 2;
-  const palm = m(new RoundedBoxGeometry(0.46, 0.08, 0.16, 3, 0.02), mat.dark);
-  palm.position.y = 0.08;
-  const stripe = m(new THREE.BoxGeometry(0.3, 0.012, 0.165), mat.hot);
-  stripe.position.y = 0.08;
-  parts.tool.add(rod, palm, stripe);
-  parts.fingers = [-1, 1].map((s) => {
-    const f = m(new RoundedBoxGeometry(0.34, 0.17, 0.035, 2, 0.012), mat.steel);
-    f.userData.side = s;
-    parts.tool.add(f);
-    return f;
-  });
-
-  return parts;
-}
-
-/** Elbow-up two-link IK in the arm's vertical plane. */
-function solveArm(W) {
-  const d = new THREE.Vector3().subVectors(W, SHOULDER);
-  const r = Math.hypot(d.x, d.z) || 1e-6;
-  const yaw = Math.atan2(d.x, d.z);
-  const dir = new THREE.Vector3(d.x / r, 0, d.z / r);
-  const axis = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-  const D = THREE.MathUtils.clamp(Math.hypot(r, d.y), Math.abs(L1 - L2) + 1e-3, L1 + L2 - 1e-3);
-  const a = Math.atan2(d.y, r);
-  const b = Math.acos(THREE.MathUtils.clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1));
-  const th = a + b;
-  const E = SHOULDER.clone().addScaledVector(dir, L1 * Math.cos(th)).addScaledVector(UP, L1 * Math.sin(th));
-  return { yaw, axis, E };
-}
 
 /* --------------------------------------------------------- magazine, cup -- */
 
@@ -400,7 +293,7 @@ export function createRobotStage(items, cssScene) {
   const warm = new THREE.PointLight(0xff8a3d, 3, 3.5, 2);
   stage.add(key, rim, warm);
 
-  const arm = buildArm(stage);
+  const arm = createArm(stage, BASE, mat);
   buildMagazine(stage, items.length);
   const pen = buildPen(stage);
   const bc = buildBusinessCard(stage);
@@ -498,7 +391,7 @@ export function createRobotStage(items, cssScene) {
 
   const pose = { attach: new THREE.Vector3(), q: new THREE.Quaternion(), grip: 0 };
   const tiltE = new THREE.Euler(), tiltQ = new THREE.Quaternion();
-  const W = new THREE.Vector3(), tmpS = new THREE.Vector3(), tmpV = new THREE.Vector3();
+  const tmpS = new THREE.Vector3(), tmpV = new THREE.Vector3();
   const raycaster = new THREE.Raycaster();
   let heldCard = -1;
 
@@ -557,22 +450,9 @@ export function createRobotStage(items, cssScene) {
 
     if (tilt && (heldCard >= 0 || holdingCard) && (tilt.x || tilt.y)) pose.q.multiply(tiltQ.setFromEuler(tiltE.set(tilt.x, tilt.y, 0)));
 
-    // Gripper
-    arm.tool.position.copy(pose.attach);
-    arm.tool.quaternion.copy(pose.q);
-    const closed = holdingPen ? 0.012 : 0.035;   // the pen is thinner than a card
-    arm.fingers.forEach((f) => { f.position.set(0, 0.0, f.userData.side * (closed + (1 - pose.grip) * 0.07)); });
-    W.copy(UP).applyQuaternion(pose.q).multiplyScalar(ROD).add(pose.attach);
-
-    // Arm
-    const { yaw, axis, E } = solveArm(W);
-    arm.turret.rotation.y = yaw;
-    placeJoint(arm.shoulder, SHOULDER, axis);
-    placeJoint(arm.elbow, E, axis);
-    placeLink(arm.upper, SHOULDER, E, axis);
-    placeLink(arm.fore, E, W, axis);
-    arm.wrist.position.copy(W);
-    warm.position.copy(W).add(new THREE.Vector3(0, 0.3, 0.4));
+    // The arm follows the gripper; the claws close on a card, or tighter on the pen.
+    arm.pose(pose.attach, pose.q, (holdingPen ? 0.012 : 0.028) + (1 - pose.grip) * 0.09);
+    warm.position.copy(arm.wrist).add(new THREE.Vector3(0, 0.3, 0.4));
 
     // Pen
     if (holdingPen) { pen.position.copy(pose.attach); pen.quaternion.copy(pose.q); } else parkPen();
@@ -627,7 +507,7 @@ export function createRobotStage(items, cssScene) {
     bc.setHover(r ? bc.index(r) : -1);
     return r ? r.url : null;
   }
-  return { stage, update, syncCss, cards, pickHeld, pickCardLink, pointOnHeld, cardCenterWorld, held: () => heldCard, yaw: () => arm.turret.rotation.y,
+  return { stage, ready: arm.ready, update, syncCss, cards, pickHeld, pickCardLink, pointOnHeld, cardCenterWorld, held: () => heldCard, yaw: () => arm.turret.rotation.y,
     /** For sound: where the gripper is, how the turret is turned, how closed the grip is. */
     motion: () => ({ x: arm.tool.position.x, y: arm.tool.position.y, z: arm.tool.position.z, yaw: arm.turret.rotation.y, grip: pose.grip }),
   };
