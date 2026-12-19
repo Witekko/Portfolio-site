@@ -54,7 +54,7 @@ const gaussian = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 
 const $ = (s) => document.querySelector(s);
 const scenes = [...document.querySelectorAll('.scene')];
 const railLinks = [...document.querySelectorAll('[data-rail]')];
-const hintText = $('#hint-text');
+const hintText = $('#hint-text'), hintEl = $('#hint');
 const aboutEl = $('#about');
 
 let aboutCtl = null;   // the About controller (about.js), shared with the no-WebGL fallback
@@ -417,26 +417,12 @@ async function init() {
       if (i < 0 || (e.shiftKey ? i === 0 : i === items.length - 1)) { e.preventDefault(); items[e.shiftKey ? items.length - 1 : 0].focus(); }
     }
   });
-  /* ---- From the hero, scrolling down enters the ride (once per visit) ----
-     The same wheel that scrolled the page now drives. Leaving the ride in any way (finish,
-     skip, Back) or jumping to a section with a link lets the page scroll normally again. */
+  /* ---- The ride is opt-in: the face (or Meet me, or About) opens it; scrolling just scrolls.
+     Once someone has ridden (or left the hero by a link) the label under the head says so. */
   const RIDE_KEY = 'wk-ride';
   function rideSeen() { try { return sessionStorage.getItem(RIDE_KEY) === '1'; } catch { return false; } }
   function markRide() { try { sessionStorage.setItem(RIDE_KEY, '1'); } catch { /* private mode */ } hintMode = ''; }
-  const rideGate = () => !!journey && introDone && entered && aboutTarget === 0 && aboutT === 0 && inspectTarget === 0 && scrollY < 8 && !rideSeen();
-  // Capture phase: this runs before Lenis, and opening the ride stops Lenis, so the page doesn't move.
-  addEventListener('wheel', (e) => { if (e.deltaY > 0 && rideGate()) openAbout(); }, { capture: true, passive: true });
-  addEventListener('keydown', (e) => {
-    if (['PageDown', 'ArrowDown', ' '].includes(e.key) && !e.target.closest?.('input, textarea, button, a') && rideGate()) { e.preventDefault(); openAbout(); }
-  }, true);
-  let gateTouchY = null;
-  addEventListener('touchstart', (e) => { gateTouchY = rideGate() ? e.touches[0].clientY : null; }, { passive: true });
-  addEventListener('touchmove', (e) => {
-    if (gateTouchY === null) return;
-    const dy = gateTouchY - e.touches[0].clientY;   // > 0: the finger goes up, the page would scroll down
-    if (dy > 4) e.preventDefault();
-    if (dy > 24) { gateTouchY = null; openAbout(); }
-  }, { passive: false });
+  $('#hint')?.addEventListener('click', () => { if (hintMode === 'done' && aboutTarget === 0) openAbout(); });
 
   /* ---- Projects: "built with", the skills you collected in the ride light up ---- */
   function renderSkills() {
@@ -1170,7 +1156,10 @@ async function init() {
     const mode = write < 1 ? 'write' : intro < 1 ? 'morph' : 'done';
     if (mode !== hintMode) {
       hintMode = mode;
-      hintText.textContent = { write: 'writing signature…', morph: 'building the head in 3D…', done: journey && !rideSeen() ? (isTouch ? 'swipe up to ride into my head · or tap my face' : 'scroll to ride into my head · or click my face') : isTouch ? 'drag to turn my head · tap my face to meet me' : 'I follow your cursor · click my face to meet me' }[mode];
+      // Once the head is built, the hint becomes its label: this head is the About.
+      const tap = isTouch ? 'tap' : 'click';
+      hintText.textContent = { write: 'writing signature…', morph: 'building the head in 3D…', done: !journey ? `${tap} my face to meet me` : rideSeen() ? `${tap} my face to ride through my head again` : `${tap} my face · a one-minute ride through my head` }[mode];
+      hintEl.classList.toggle('is-cue', mode === 'done');
     }
 
     renderer.render(scene, camera);

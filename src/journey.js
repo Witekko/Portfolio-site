@@ -406,10 +406,13 @@ function buildGantry(GW = 1.7) {
   rear.position.set(0, GY + GH / 2, -0.005);
   rear.rotation.y = Math.PI;
   g.add(panel, rear);
-  const postGeo = new THREE.BoxGeometry(0.045, GY + GH + 0.04, 0.045), capGeo = new THREE.BoxGeometry(0.07, 0.025, 0.07);
+  // The posts go down into the ground: the planet curves away under the wide panel, so they
+  // start below the surface (the planet's core hides the part underground).
+  const SINK = 0.45, postH = GY + GH + 0.04 + SINK;
+  const postGeo = new THREE.BoxGeometry(0.045, postH, 0.045), capGeo = new THREE.BoxGeometry(0.07, 0.025, 0.07);
   for (const sx of [-1, 1]) {
     const post = new THREE.Mesh(postGeo, frame);
-    post.position.set(sx * (GW / 2 + 0.03), (GY + GH + 0.04) / 2, 0);
+    post.position.set(sx * (GW / 2 + 0.03), postH / 2 - SINK, 0);
     const cap = new THREE.Mesh(capGeo, hot);
     cap.position.set(sx * (GW / 2 + 0.03), GY + GH + 0.05, 0);
     g.add(post, cap);
