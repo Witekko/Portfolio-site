@@ -72,7 +72,8 @@ export function mountStage(root, reduceMotion) {
   let shownP = 50, front = 0.5;
   const blueP = () => 50 + ORDER.reduce((s, k) => s + (layers.has(k) ? m.layers[k] : 0), 0);
   const D = (ms) => (reduceMotion() ? 0 : ms);
-  // method sheets written in the page (S-curve, calibration); laid over the map when the story needs them
+  // method sheets (S-curve, calibration, the grid of close games); they lie beside the board, not on it:
+  // when the story needs one, the whole board is pushed away and the sheet takes its place
   const extra = [...root.querySelectorAll('[data-sheet]')];
   extra.forEach((n) => n.remove());
   const later = (fn, ms) => { if (D(ms) <= 0) fn(); else timers.push(setTimeout(fn, D(ms))); };
@@ -96,7 +97,6 @@ export function mountStage(root, reduceMotion) {
       <div class="st-main">
         <div class="st-sheets" aria-hidden="true"></div>
       </div>
-      <div class="st-aside" data-sheet="grid"><div class="st-grid" aria-hidden="true"></div><p class="mono st-aside-cap"></p></div>
     </div>
     <p class="st-legend mono"></p>
     <div class="st-foot" hidden>
@@ -104,10 +104,17 @@ export function mountStage(root, reduceMotion) {
       <button type="button" class="st-play">Play the game</button>
     </div>`;
   const $ = (s) => root.querySelector(s);
-  const view = $('.st-view'), mainEl = $('.st-main'), sheetsEl = $('.st-sheets'), gridEl = $('.st-grid');
-  const gridCap = $('.st-aside-cap');
-  extra.forEach((n) => { n.classList.add('st-aside'); view.appendChild(n); });
-  const asides = Object.fromEntries([...view.querySelectorAll('.st-aside')].map((n) => [n.dataset.sheet, n]));
+  const view = $('.st-view'), mainEl = $('.st-main'), sheetsEl = $('.st-sheets');
+  const desk = document.createElement('div');
+  desk.className = 'st-desk';
+  root.replaceWith(desk);
+  desk.append(root);
+  const gridSheet = document.createElement('div');
+  gridSheet.dataset.sheet = 'grid';
+  gridSheet.innerHTML = '<div class="st-grid" aria-hidden="true"></div><p class="mono st-aside-cap"></p>';
+  const asides = Object.fromEntries([gridSheet, ...extra].map((n) => [n.dataset.sheet, n]));
+  Object.values(asides).forEach((n) => { n.classList.add('st-aside'); desk.append(n); });
+  const gridEl = gridSheet.querySelector('.st-grid'), gridCap = gridSheet.querySelector('.st-aside-cap');
   const bScore = $('.st-b'), rScore = $('.st-r'), fill = $('.st-bar i'), eqV = $('.eq-v');
   const foot = $('.st-foot'), verdict = $('.st-verdict'), playBtn = $('.st-play'), legend = $('.st-legend');
   const LEGEND = `blue area = ${m.blue.short}’s chance · hatched strip = what each sheet moves · faded token = weak pick`;
@@ -383,10 +390,9 @@ export function mountStage(root, reduceMotion) {
   function setState(state) {
     clearTimers();
     const sheet = state.mode && state.mode !== 'fight' ? state.mode : null;
-    // lay the method sheet on top and put the map aside, or the other way round
+    // push the whole board aside and lay the method sheet down, or the other way round
     Object.entries(asides).forEach(([k, n]) => n.classList.toggle('on', k === sheet));
-    root.classList.toggle('is-aside', !!sheet);
-    root.classList.toggle('keep-head', sheet === 'chance');
+    desk.classList.toggle('is-aside', !!sheet);
     if (sheet) {
       mode = sheet;
       setGrid(sheet === 'grid' && !!state.lit);

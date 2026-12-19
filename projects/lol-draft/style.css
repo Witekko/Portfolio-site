@@ -19,7 +19,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: clip; }
 body {
   margin: 0;
   overflow-x: clip;
@@ -175,9 +175,6 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .eq-sum b { color: var(--blue); }
 
 .st-view { position: relative; margin-top: 22px; perspective: 1400px; }
-/* the head sits above the map, so a map pushed aside slides under it */
-.st-top { position: relative; z-index: 4; background: #0b1526; }
-.st-view .chart { margin: 0; }
 .st-svg { width: 100%; height: auto; display: block; overflow: visible; transition: transform .7s var(--ease), opacity .5s; transform-origin: 2% 8%; position: relative; z-index: 1; }
 .st-svg .map-img { opacity: .34; }
 .st-svg .map-frame { fill: none; stroke: rgba(242, 236, 225, .25); stroke-width: 1; }
@@ -269,23 +266,23 @@ h3 { font-size: 26px; font-weight: 500; line-height: 1.2; margin: 6px 0 14px; }
 .st-grid i.on { background: var(--blue); border-color: var(--blue); }
 .st-grid i.this.on { box-shadow: 0 0 0 2px var(--accent); }
 /* the desk: the map is one sheet; method sheets are laid over it and the map is put aside */
-.st-main { position: relative; transition: transform .7s cubic-bezier(.3, .7, .2, 1), opacity .6s, filter .6s; transform-origin: 50% 50%; }
-/* the map is slid away up and to the side, like a sheet pushed to the back of the desk */
-.is-aside .st-main { transform: translate(26%, -22%) rotate(-5deg) scale(.8); opacity: .35; filter: saturate(.4); }
+.st-main { position: relative; }
+.st-desk { position: relative; perspective: 1400px; }
+.st-desk .stage { transition: transform .7s cubic-bezier(.3, .7, .2, 1), opacity .6s, filter .6s; }
+/* the whole board, numbers and map, is slid away up and to the side, to the back of the desk */
+.st-desk.is-aside .stage { transform: translate(17%, -20%) rotate(-4deg) scale(.84); opacity: .3; filter: saturate(.4); pointer-events: none; }
+.st-desk .st-aside { margin: auto 0; }
 .st-aside {
-  position: absolute; inset: 0; z-index: 3; margin: 0; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center;
+  position: absolute; inset: 12% 0 0; height: fit-content; z-index: 3; padding: 20px 22px 18px;
   background: #0e1a2e; border: 1px solid rgba(242, 236, 225, .22); box-shadow: 0 24px 40px rgba(0, 0, 0, .5);
   opacity: 0; pointer-events: none; transform-origin: 50% 0; transform: translateY(-6%) rotateX(50deg) scale(1.03);
   transition: transform .45s cubic-bezier(.4, 0, .6, 1), opacity .3s, box-shadow .45s;
 }
 .st-aside.on { opacity: 1; pointer-events: auto; transform: none; box-shadow: 0 4px 10px rgba(0, 0, 0, .3); transition: transform .5s cubic-bezier(.23, 1, .32, 1) .15s, opacity .2s .15s, box-shadow .5s .15s; }
 .st-aside .cap { margin-top: 6px; }
-.st-aside svg { flex: 1 1 0; min-height: 0; width: 100%; height: 0; }
-.st-aside .st-grid { flex: none; }
-.is-aside:not(.keep-head) .st-score, .is-aside:not(.keep-head) .st-bar, .is-aside:not(.keep-head) .st-eq { opacity: .25; }
+.st-aside svg { display: block; width: 100%; height: auto; max-height: 62vh; }
 .st-aside-cap { margin: 8px 0 0; text-align: center; }
 .st-legend { margin: 8px 0 0; font-size: 11px; transition: opacity .4s; }
-.is-aside .st-legend { opacity: 0; }
 .st-eq { transition: opacity .4s; }
 
 .st-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
@@ -420,7 +417,10 @@ tr.hl td { font-weight: 600; }
   .st-view { margin-top: 6px; }
   .kalka .kn { display: none; }
   .st-legend { display: none; }
-  .st-aside { padding: 6px 8px; }
+  .story-stage { overflow: clip; }
+  .st-desk .st-aside { margin: 0; }
+  .st-aside { inset: 0; height: auto; padding: 8px; display: flex; flex-direction: column; justify-content: center; }
+  .st-aside svg { flex: 1 1 0; min-height: 0; height: 0; max-height: none; }
   .st-aside .cap { display: none; }
   .st-verdict { font-size: 14px; }
   .st-svg { overflow: hidden; max-height: 38vh; margin: 0 auto; }
@@ -447,5 +447,5 @@ tr.hl td { font-weight: 600; }
   .step-in { opacity: 1; transform: none; }
   .step-in::before { transform: scaleY(1); }
   .eq-t b { transform: none; }
-  .is-aside .st-main { transform: none; opacity: 0; }
+  .st-desk.is-aside .stage { transform: none; opacity: 0; }
 }

@@ -182,10 +182,10 @@
         <p>A logistic regression adds the sheets as log-odds, each with a weight learned from past games, and an S-curve turns the sum into a chance:</p>
         <div class="howto">
           <div class="eq">chance = <span class="frac"><span>1</span><span>1 + e<sup>−z</sup></span></span><span class="eq-line">z = w₁·teams + w₂·experience</span><span class="eq-line">&nbsp;&nbsp;&nbsp;+ w₃·champions + w₄·counters</span></div>
-          <p>The weights barely move between years: the rating weight was 0.86, 0.87 and 0.85 for models trained at the end of 2024, the end of 2025 and in November 2026. The points on the stage are counted in a fixed order (side, teams, champions, counters); in another order they would differ a little, because the curve is not straight.</p>
+          <p>The weights barely move between years: the rating weight was 0.86, 0.87 and 0.85 for models trained at the end of 2024, the end of 2025 and in November 2026. The points on the board are counted in a fixed order (side, teams, champions, counters); in another order they would differ a little, because the curve is not straight.</p>
         </div>
         
-        <p>The map is put aside for a moment. On the right, the curve is steepest in the middle. The same push from the draft that cost BLG 11.6 points would cost a 90% favourite about 5. <strong>That is why the draft changes the favourite mostly in near-even games.</strong></p>
+        <p>The board is put aside for a moment. On the right, the curve is steepest in the middle. The same push from the draft that cost BLG 11.6 points would cost a 90% favourite about 5. <strong>That is why the draft changes the favourite mostly in near-even games.</strong></p>
         <a class="more" href="https://github.com/Witekko/lol-draft-predictor/blob/master/PODSUMOWANIE.md">full methodology in the project write-up (in Polish) ↗</a>
       </div></section>
 
@@ -259,7 +259,7 @@
             <polyline class="curve" points="40.0,186.8 44.5,186.5 49.0,186.1 53.5,185.8 58.0,185.3 62.5,184.8 67.0,184.3 71.5,183.7 76.0,183.1 80.5,182.4 85.0,181.7 89.5,180.8 94.0,179.9 98.5,178.9 103.0,177.8 107.5,176.6 112.0,175.4 116.5,174.0 121.0,172.4 125.5,170.8 130.0,169.0 134.5,167.1 139.0,165.0 143.5,162.8 148.0,160.4 152.5,157.9 157.0,155.2 161.5,152.3 166.0,149.3 170.5,146.0 175.0,142.7 179.5,139.1 184.0,135.4 188.5,131.6 193.0,127.6 197.5,123.6 202.0,119.4 206.5,115.1 211.0,110.8 215.5,106.4 220.0,102.0 224.5,97.6 229.0,93.2 233.5,88.9 238.0,84.6 242.5,80.4 247.0,76.4 251.5,72.4 256.0,68.6 260.5,64.9 265.0,61.3 269.5,58.0 274.0,54.7 278.5,51.7 283.0,48.8 287.5,46.1 292.0,43.6 296.5,41.2 301.0,39.0 305.5,36.9 310.0,35.0 314.5,33.2 319.0,31.6 323.5,30.0 328.0,28.6 332.5,27.4 337.0,26.2 341.5,25.1 346.0,24.1 350.5,23.2 355.0,22.3 359.5,21.6 364.0,20.9 368.5,20.3 373.0,19.7 377.5,19.2 382.0,18.7 386.5,18.2 391.0,17.9 395.5,17.5 400.0,17.2"/>
             <polyline class="push" points="243.6,79.5 241.8,81.1 240.0,82.8 238.2,84.4 236.4,86.1 234.6,87.8 232.9,89.5 231.1,91.2 229.3,92.9 227.5,94.7 225.7,96.4 223.9,98.1 222.2,99.9"/><polyline class="push" points="318.9,31.6 317.1,32.2 315.3,32.9 313.5,33.6 311.7,34.3 310.0,35.0 308.2,35.7 306.4,36.5 304.6,37.3 302.8,38.1 301.0,38.9 299.3,39.8 297.5,40.7"/>
             <text class="push-t" x="253.6" y="93.7">game 4: 62.8% → 51.2%</text>
-            <text class="push-t" x="310.9" y="40.9" text-anchor="end">same push at 90%: → 84.8%</text>
+            <text class="push-t" x="290" y="33" text-anchor="end">same push at 90%: → 84.8%</text>
           </svg>
           <figcaption class="cap">fig. 2 · the same push from the champions, at two points of the curve</figcaption>
         </figure>
