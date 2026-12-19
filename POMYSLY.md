@@ -28,6 +28,18 @@ Pomysły do portfolio, odłożone na później. Prototyp, którego dotyczą: [pr
 1. ~~**Nowa karta „O mnie”**~~: zrobiona jako jazda line followerem po mózgu-planecie (szczegóły w KLIMAT.md i niżej).
 2. **Grywalne mini-demo z manipulatorem:** ~~Tic-Tac-Toe~~ zrobione: „Play against the robot” przy projekcie, ramię odkłada kartę, bierze pióro, rysuje planszę na szybie i gra minimaksem (najlepszy wynik to remis). Line Follower też zrobiony: „Draw me a track”, rysujesz trasę na szkle (pióro ramienia idzie za ręką), robocik z 5 czujnikami i regulatorem PD jedzie po linii, na zbyt ostrych zakrętach ją gubi. Wykres IKE odpada (jest pełna wersja na żywo), Dance Game z żyroskopem też (za dużo).
 
+## Następny etap: robocik i ramię bez „AI slopu” (plan, 19.12.2026)
+
+Problem: ramię robota na stronie głównej (`src/robot.js`) i robocik line follower w About (`src/journey.js`, `src/lf.js`) są złożone z gołych prostopadłościanów i walców w jednym błyszczącym materiale, ze świeceniem wszędzie. Nie wzorują się na niczym prawdziwym, więc wyglądają jak wygenerowane.
+
+Kierunek: każdy element ma prawdziwy pierwowzór z mojej historii, a nie „ogólny robot”.
+
+1. **Zdjęcia referencyjne.** Prawdziwy line follower z kartonu ze studiów (jest wspomniany w About) i ramię przemysłowe, na którym pracowałem na PWr (proporcje 6-osiowego robota, bez logo producenta).
+2. **Robocik = mój karton.** Podwozie z tekturą (matowy, ciepły kolor, krawędzie z widoczną falą), listwa z 5 czujnikami z przodu (to samo 5 co w demo PD), dwa koła z oponami i kółko podporowe, płytka z mikrokontrolerem i kilka przewodów. Świeci tylko dioda.
+3. **Ramię = przemysłowy manipulator.** Prawdziwe proporcje członów, osłony przegubów, wiązka przewodów wzdłuż ramienia, podstawa przykręcona śrubami do płyty, chwytak z dwoma palcami. Kolory strony: granatowy korpus, pomarańczowe tylko osłony przegubów (jak oznaczenia bezpieczeństwa), mniej połysku.
+4. **Jak zbudować.** Zalecam: model low-poly w Blenderze → GLB (kompresja Draco, cel poniżej 300 KB na model), z wypalonym cieniowaniem (AO). Alternatywa: zostać przy prymitywach Three.js, ale dodać detale i różne materiały. Kinematyka ramienia (IK) zostaje, podmieniamy tylko bryły na członach.
+5. **Sprawdzić.** Wydajność na telefonie (liczba trójkątów, czas ładowania), czy karty projektów nadal trafiają w chwytak, czy podpis piórem w kontakcie wygląda tak samo.
+
 ## Jazda po mózgu („O mnie”): plan poprawek
 
 Z przeglądu animacji (skill improve-animations, Emil Kowalski) i uwag po przejeździe.
