@@ -256,10 +256,13 @@ async function init() {
     if (isSmall()) {
       scale = Math.min(visH * 0.42, (visW * 0.86) / 1.25);
       base.x = 0; base.y = visH / 2 - visH * 0.29;
-      const rs = Math.min(1, visW / 2.9);
+      // From the top of the wrist to the bottom of the held card: 2.1 stage units. On short screens
+      // (browser bars showing) it gets what the copy leaves free.
+      const room = Math.max(h * 0.43, h - 380) / h * visH;
+      const rs = Math.min(1, visW / 2.9, room / 2.1);
       robot.stage.scale.setScalar(rs);
       robot.stage.position.x = 0.15 * rs;
-      base.stageY = visH / 2 - visH * 0.27 - 0.47 * rs;   // keep the wrist clear of the nav
+      base.stageY = visH / 2 - Math.max(visH * 0.27 + 0.47 * rs, visH * 60 / h + 1.65 * rs);   // the wrist stays 60 px from the top, clear of the nav
       base.bgX = base.x; base.bgY = base.y; base.bgScale = scale * 1.1;
       base.contactX = base.x; base.contactY = base.y; base.contactScale = scale;
     } else {

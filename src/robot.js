@@ -48,13 +48,14 @@ export const SIGN_START = 3.3;
 // The ending (seconds from reaching Contact): the arm takes the business card from its stand
 // and holds it up, big: the last thing on the page.
 export const CARD_SHOWN = 3.4;
-const BC_SCALE = 1.6;   // it grows as it is lifted, to the size of a presented project card and a bit more
+const PHONE = innerWidth <= 860, SHORT = PHONE && innerHeight < 760;   // a short phone screen: browser bars showing
+const BC_SCALE = SHORT ? 1.42 : 1.6;   // it grows as it is lifted, to the size of a presented project card and a bit more
 const BC_W = 1.3, BC_H = 0.76;                                        // the business card
 const BC_REST = 0.78;   // smaller while it waits in its stand, so it stays clear of the cup and the magazine
-const BC_TOP = new THREE.Vector3(innerWidth <= 860 ? -1.02 : -1.25, FLOOR_Y + 0.07 + BC_H * BC_REST, -0.5);  // its top edge, standing in the stand
+const BC_TOP = new THREE.Vector3(PHONE ? -1.02 : -1.25, FLOOR_Y + 0.07 + BC_H * BC_REST, -0.5);  // its top edge, standing in the stand
 const BC_LEAN = 0.22, BC_YAW = 0.35;   // how it leans and turns in the stand
 const Q_STAND = new THREE.Quaternion().setFromEuler(new THREE.Euler(BC_LEAN, Math.PI + BC_YAW, 0, 'YXZ'));   // its back to the visitor
-const BC_SHOW = new THREE.Vector3(-0.1, (innerWidth <= 860 ? 0 : 0.25) + (BC_SCALE * BC_H) / 2, 1.05);   // top edge; the card's centre sits where project cards are shown
+const BC_SHOW = new THREE.Vector3(-0.1, (PHONE ? 0 : 0.25) + (1.6 * BC_H) / 2, 1.05);   // top edge; the card's centre sits where project cards are shown
 const Q_SHOW = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.03, -0.16, 0, 'YXZ'));
 // Tic-Tac-Toe, on its own clock (seconds): put the card back, take the pen, wait by the board.
 // Running the clock backwards plays it in reverse (pen back in the cup, card back in hand).

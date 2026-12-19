@@ -555,13 +555,40 @@ html.is-game, html.is-game body { touch-action: none; overscroll-behavior: none;
 @media (max-width: 860px) { .sound-toggle .mono { display: none; } }
 @media (hover: none) { .sound-panel { display: none; } }
 
-/* Short phone screens (browser bars showing): a tighter Contact, so the business card stays in view. */
-@media (max-width: 860px) and (max-height: 760px) {
-  .contact .copy { padding-top: 14px; padding-bottom: 14px; }
-  .contact .eyebrow { margin-bottom: 8px; }
+/* Phones: the card the robot holds grows with the width of the screen, the copy has to leave it room.
+   Two steps: Contact (the tallest copy) a little tighter, then everything, with the browser bars showing. */
+@media (max-width: 860px) and (max-height: 840px) {
+  .contact .eyebrow { margin-bottom: 12px; }
   .contact h2 { font-size: clamp(24px, 7.6vw, 32px); }
-  .contact .desc { margin-top: 10px; font-size: 15px; line-height: 1.45; }
+  .contact .desc { margin-top: 14px; }
+  .contact .actions { margin-top: 20px; }
+}
+@media (max-width: 860px) and (max-height: 800px) {
+  .project .copy, .contact .copy { padding-top: 14px; padding-bottom: 14px; }
+  .project h2, .contact h2 { font-size: clamp(24px, 7.6vw, 32px); }
+  .project .desc, .contact .desc { margin-top: 10px; font-size: 15px; line-height: 1.45; }
+  .project .index { margin-bottom: 8px; }
+  .project .peek { margin-top: 12px; }
+  .ttt-ui { margin-top: 12px; }
+  /* The skills as one line of text instead of chips. */
+  .built { display: block; margin-top: 10px; line-height: 1.55; }
+  .built-chip, .built-chip.got { display: inline-block; margin-right: .5em; padding: 0; border: 0; border-radius: 0; background: none; }
+  .built-chip:has(+ .built-chip)::after { content: " ·"; color: var(--muted); }
+  .built-go { display: inline-block; margin-left: 0; }
+  .contact .eyebrow { display: none; }
   .contact .actions { margin-top: 14px; }
   .contact .btn { min-height: 44px; }
   .contact .end-meet, .contact .replay { margin-top: 10px; }
+}
+/* Very short ones: the skills are in the details anyway (tap the card), and About is in the menu. */
+@media (max-width: 860px) and (max-height: 600px) {
+  .built, .contact .end-meet, .contact .replay { display: none; }
+  .contact .copy { padding-top: 10px; padding-bottom: 10px; }
+}
+/* The narrowest phones: both contact buttons still fit in one row. */
+@media (max-width: 350px) {
+  .scene.contact { padding-bottom: 76px; }
+  .contact .copy { padding-left: 12px; padding-right: 12px; }
+  .contact .actions { gap: 8px; }
+  .contact .actions .btn { padding: 0 10px; font-size: 14px; }
 }
