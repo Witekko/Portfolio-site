@@ -5,7 +5,6 @@
  *  - The portrait is the head from the first screen, printed as a halftone. It lies a little
  *    deeper than the text, so it shifts when the card turns.
  *  - Everything orange is foil: a streak of light runs over it when the card moves.
- *  - The route at the bottom of the text is the robot's line: robotics, data, machine learning.
  *
  * The card's origin is the middle of its top edge, where the gripper holds it.
  */
@@ -17,7 +16,6 @@ const LINKS = [
   { label: 'LinkedIn', url: 'https://www.linkedin.com/in/witold-korzeniewski-64a56b27b/', primary: true },
   { label: 'GitHub', url: 'https://github.com/Witekko/' },
 ];
-const ROUTE = [[76, 'Robotics'], [258, 'Data'], [396, 'Machine learning']];   // x on the print, label
 
 const HOT = '#ff8a3d', PAPER = '#0c1636', INK = '#eef3ff', SOFT = '#c3d0e8';
 const CORNER = 0.05, THICK = 0.022, PAD = 0.012;   // PAD: room around the print for a smooth edge
@@ -104,7 +102,7 @@ export function createBusinessCard(stage, mat, { w: W, h: H, at, lean, yaw, floo
     };
   };
 
-  /* ---- the front: text, route, links ---- */
+  /* ---- the front: text, links ---- */
   const front = sheet(small ? 1024 : 1536, W, H);
   let hover = -1;
   const rects = [];   // where each link is drawn, in layout units
@@ -120,20 +118,10 @@ export function createBusinessCard(stage, mat, { w: W, h: H, at, lean, yaw, floo
     c.fillStyle = HOT; c.font = `600 36px ${mono}`; c.fillText('wk_', 62, 88);
     c.fillStyle = INK; c.font = `600 82px ${sans}`;
     c.letterSpacing = '-2px';
-    c.fillText('Witold', 58, 190); c.fillText('Korzeniewski', 58, 270);
+    c.fillText('Witold', 58, 200); c.fillText('Korzeniewski', 58, 282);
     c.letterSpacing = '0px';
-    c.fillStyle = SOFT; c.font = `400 36px ${sans}`; c.fillText('Industrial data engineer, Wrocław', 62, 330);
-
-    // The route: the line comes in from the edge of the card; the last stop is still open.
-    const y = 386, last = ROUTE[ROUTE.length - 1][0];
-    c.strokeStyle = c.fillStyle = HOT; c.lineWidth = 5;
-    c.beginPath(); c.moveTo(0, y); c.lineTo(last - 12, y); c.stroke();
-    ROUTE.forEach(([x], i) => {
-      c.beginPath();
-      if (i < ROUTE.length - 1) { c.arc(x, y, 11, 0, 7); c.fill(); } else { c.arc(x, y, 12, 0, 7); c.stroke(); }
-    });
-    c.fillStyle = SOFT; c.font = `500 28px ${mono}`;
-    ROUTE.forEach(([x, label]) => c.fillText(label, x - 14, y + 46));
+    c.fillStyle = SOFT; c.font = `400 36px ${sans}`;
+    c.fillText('Industrial data engineer in Wrocław,', 62, 350); c.fillText('moving into machine learning.', 62, 396);
 
     // The links: pill buttons, so they read as something to click.
     c.font = `600 34px ${sans}`;

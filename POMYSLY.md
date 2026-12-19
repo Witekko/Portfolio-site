@@ -69,7 +69,7 @@ Z przeglądu animacji (skill improve-animations, Emil Kowalski) i uwag po przeje
 
 ## Zamknięcie projektu (25.11.2026)
 
-- [x] **Koniec strony:** wizytówka zamiast podpisu. Przez projekty stoi tyłem (samo „wk_”), w Contact ramię ją bierze, odwraca i podaje dużą. LinkedIn i GitHub na karcie są klikalne. Kto nie był w „O mnie”, dostaje zaproszenie, reszta „Replay”. Karta jest w `src/card.js`: portret z kropek (tony w `assets/card-portrait.webp`), pomarańczowa folia z błyskiem zależnym od obrotu, trasa Robotics → Data → Machine learning, malowana krawędź i podstawka z rowkiem.
+- [x] **Koniec strony:** wizytówka zamiast podpisu. Przez projekty stoi tyłem (samo „wk_”), w Contact ramię ją bierze, odwraca i podaje dużą. LinkedIn i GitHub na karcie są klikalne. Kto nie był w „O mnie”, dostaje zaproszenie, reszta „Replay”. Karta jest w `src/card.js`: portret z kropek (tony w `assets/card-portrait.webp`), pomarańczowa folia z błyskiem zależnym od obrotu, malowana krawędź i podstawka z rowkiem.
 - [x] **Kursor, który zapowiada akcję** (`src/cursor.js`): „meet me”, „look closer”, „close” obok przybliżonej karty, „open ↗” na wizytówce, celownik i kółko w grach.
 - [x] **Karta odchyla się za kursorem,** gdy ramię ją trzyma.
 - [x] **Ciasteczka i Google Tag Manager** z trybem zgody (`src/consent.js`).
