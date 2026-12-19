@@ -35,7 +35,7 @@ Problem: ramię robota na stronie głównej (`src/robot.js`) i robocik line foll
 Kierunek: każdy element ma prawdziwy pierwowzór z mojej historii, a nie „ogólny robot”.
 
 1. **Zdjęcia referencyjne.** Prawdziwy line follower z kartonu ze studiów (jest wspomniany w About) i ramię przemysłowe, na którym pracowałem na PWr (proporcje 6-osiowego robota, bez logo producenta).
-2. **Robocik = mój karton.** Podwozie z tekturą (matowy, ciepły kolor, krawędzie z widoczną falą), listwa z 5 czujnikami z przodu (to samo 5 co w demo PD), dwa koła z oponami i kółko podporowe, płytka z mikrokontrolerem i kilka przewodów. Świeci tylko dioda.
+2. ~~**Robocik = mój karton.**~~ Zrobione (19.12.2026, bez Blendera, z prymitywów Three.js). Podwozie z tekturą (matowy, ciepły kolor, krawędzie z widoczną falą), listwa z 5 czujnikami z przodu (to samo 5 co w demo PD), dwa koła z oponami i kółko podporowe, płytka z mikrokontrolerem i kilka przewodów. Świeci tylko dioda.
 3. **Ramię = przemysłowy manipulator.** Prawdziwe proporcje członów, osłony przegubów, wiązka przewodów wzdłuż ramienia, podstawa przykręcona śrubami do płyty, chwytak z dwoma palcami. Kolory strony: granatowy korpus, pomarańczowe tylko osłony przegubów (jak oznaczenia bezpieczeństwa), mniej połysku.
 4. **Jak zbudować.** Zalecam: model low-poly w Blenderze → GLB (kompresja Draco, cel poniżej 300 KB na model), z wypalonym cieniowaniem (AO). Alternatywa: zostać przy prymitywach Three.js, ale dodać detale i różne materiały. Kinematyka ramienia (IK) zostaje, podmieniamy tylko bryły na członach.
 5. **Sprawdzić.** Wydajność na telefonie (liczba trójkątów, czas ładowania), czy karty projektów nadal trafiają w chwytak, czy podpis piórem w kontakcie wygląda tak samo.
