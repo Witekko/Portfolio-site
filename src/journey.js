@@ -15,7 +15,6 @@
  * Everything on the planet is in planet space (world units, centre at the origin).
  */
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as F from './formations.js';
 
 const RP = 4.2;               // planet radius: one lap is about 28 units
@@ -671,41 +670,88 @@ function makeSolvableCube(N) {
 
 /* ---------------------------------------------------------------- robot -- */
 
+// Modelled on the real one from my studies (assets/fine-follower.gif): a cardboard plate that
+// narrows to a nose, two yellow TT gear motors with black tyres on yellow rims, a caster ball,
+// a sensor bar with five IR LEDs in front, a board and a battery holder on top, a few wires.
+// Forward is −z. The footprint is the old one (0.2 × 0.27), so the camera framing stays.
 function buildRobot() {
   const g = new THREE.Group();
-  const m = (geo, mat) => new THREE.Mesh(geo, mat);
-  const body = new THREE.MeshStandardMaterial({ color: 0x223a72, metalness: 0.45, roughness: 0.4 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x0b1430, metalness: 0.4, roughness: 0.6 });
-  const hot = new THREE.MeshStandardMaterial({ color: 0xff8a3d, emissive: 0xff5a10, emissiveIntensity: 1.2 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x8fa6cc, metalness: 0.8, roughness: 0.3 });
-  const chassis = m(new RoundedBoxGeometry(0.2, 0.035, 0.27, 3, 0.012), body);
-  chassis.position.y = 0.055;
-  const deck = m(new RoundedBoxGeometry(0.15, 0.03, 0.12, 2, 0.008), dark);
-  deck.position.set(0, 0.085, 0.04);
-  const sensor = m(new RoundedBoxGeometry(0.17, 0.012, 0.025, 2, 0.005), hot);
-  sensor.position.set(0, 0.03, -0.14);
-  const led = m(new THREE.SphereGeometry(0.012, 12, 8), hot);
-  led.position.set(0.05, 0.105, 0.07);
-  const caster = m(new THREE.SphereGeometry(0.022, 16, 10), steel);
-  caster.position.set(0, 0.022, -0.09);
+  const add = (geo, mat, x = 0, y = 0, z = 0, parent = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); parent.add(o); return o; };
+  const std = (color, roughness, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+  const card = std(0x9c7450, 0.95), cardEdge = std(0xc9a57c, 0.95);
+  const yellow = std(0xf0b43c, 0.5), tyre = std(0x15171d, 0.9), steel = std(0x9fb0c8, 0.35, 0.8);
+  const pcb = std(0x0f4a5a, 0.6), black = std(0x0b0d14, 0.7), orange = std(0xff8a3d, 0.5);
+
+  // The plate: cardboard, cut by hand, wide at the back where the wheels are, a nose in front.
+  const shape = new THREE.Shape();
+  [[-0.085, -0.13], [0.085, -0.13], [0.085, 0.02], [0.05, 0.13], [-0.05, 0.13], [-0.085, 0.02]].forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
+  const plateGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.002, bevelSegments: 1 });
+  const plate = add(plateGeo, [card, cardEdge], 0, 0.062, 0);
+  plate.rotation.x = -Math.PI / 2;   // shape y → −z (the nose forward), depth → up
+
+  // Gear motors under the plate, at the back; the wheels sit on their shafts.
   const wheels = [-1, 1].map((sx) => {
-    const w = m(new THREE.CylinderGeometry(0.045, 0.045, 0.028, 24), dark);
-    w.rotation.z = Math.PI / 2;
-    const hub = m(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 12), steel);
-    hub.rotation.z = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.034, 0.03, 0.06), yellow, sx * 0.072, 0.045, 0.06);
+    add(new THREE.CylinderGeometry(0.011, 0.011, 0.034, 12), steel, sx * 0.072, 0.045, 0.013).rotation.x = Math.PI / 2;   // the motor can
     const wg = new THREE.Group();
     wg.position.set(sx * 0.118, 0.045, 0.06);
-    wg.add(w, hub);
-    const spoke = m(new THREE.BoxGeometry(0.03, 0.07, 0.008), steel);   // shows the wheel turning
-    spoke.position.x = sx * 0.008;
-    wg.add(spoke);
+    g.add(wg);
+    add(new THREE.CylinderGeometry(0.045, 0.045, 0.026, 28), tyre, 0, 0, 0, wg).rotation.z = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.031, 0.031, 0.028, 20), yellow, 0, 0, 0, wg).rotation.z = Math.PI / 2;
+    for (let k = 0; k < 5; k++) {   // holes in the rim: they show the wheel turning
+      const a = (k / 5) * Math.PI * 2;
+      add(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 8), black, 0, Math.cos(a) * 0.019, Math.sin(a) * 0.019, wg).rotation.z = Math.PI / 2;
+    }
     return wg;
   });
-  g.add(chassis, deck, sensor, led, caster, ...wheels);
+
+  // Caster ball under the nose.
+  add(new THREE.CylinderGeometry(0.008, 0.01, 0.035, 10), black, 0, 0.044, -0.09);
+  add(new THREE.SphereGeometry(0.012, 14, 10), steel, 0, 0.013, -0.09);
+
+  // Sensor bar sticking out in front, low over the line, five IR LEDs on top.
+  add(new THREE.BoxGeometry(0.012, 0.04, 0.008), black, 0, 0.045, -0.128);
+  add(new THREE.BoxGeometry(0.11, 0.004, 0.024), pcb, 0, 0.024, -0.152);
+  const irMats = [];
+  for (let i = 0; i < 5; i++) {
+    const mat = std(0x3a1408, 0.4, 0, { emissive: 0xff4a1a, emissiveIntensity: 0.15 });
+    irMats.push(mat);
+    add(new THREE.BoxGeometry(0.009, 0.005, 0.009), black, -0.04 + i * 0.02, 0.028, -0.148);
+    add(new THREE.SphereGeometry(0.0035, 8, 6), mat, -0.04 + i * 0.02, 0.032, -0.158);
+  }
+
+  // On top: the board (chip, USB socket, two header strips, a status LED) and the battery holder.
+  const top = 0.074;
+  add(new THREE.BoxGeometry(0.07, 0.004, 0.095), pcb, 0, top, 0.045);
+  add(new THREE.BoxGeometry(0.03, 0.005, 0.011), black, 0.008, top + 0.004, 0.05);
+  add(new THREE.BoxGeometry(0.016, 0.011, 0.014), steel, -0.02, top + 0.007, 0.088);
+  [-1, 1].forEach((sx) => add(new THREE.BoxGeometry(0.006, 0.008, 0.07), black, sx * 0.03, top + 0.006, 0.04));
+  const ledMat = std(0xff8a3d, 0.4, 0, { emissive: 0xff5a10, emissiveIntensity: 1.2 });
+  add(new THREE.SphereGeometry(0.004, 8, 6), ledMat, 0.022, top + 0.004, 0.01);
+  add(new THREE.BoxGeometry(0.075, 0.02, 0.05), black, 0, top + 0.006, -0.055);
+  [-1, 1].forEach((sx) => add(new THREE.CylinderGeometry(0.0085, 0.0085, 0.066, 12), orange, sx * 0.012, top + 0.017, -0.055).rotation.z = Math.PI / 2);
+
+  // A few wires: board to the motors and forward to the sensor bar.
+  const wire = (color, pts) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 20, 0.0022, 5), std(color, 0.6));
+  wire(0xd2483c, [[-0.03, top + 0.01, 0.02], [-0.055, top + 0.02, 0.035], [-0.082, 0.07, 0.05], [-0.075, 0.06, 0.06]]);
+  wire(0x2c3c66, [[0.03, top + 0.01, 0.025], [0.058, top + 0.02, 0.04], [0.082, 0.07, 0.05], [0.075, 0.06, 0.06]]);
+  wire(0xe8ecf4, [[-0.01, top + 0.01, -0.005], [-0.02, top + 0.03, -0.06], [-0.012, 0.075, -0.12], [-0.008, 0.03, -0.142]]);
+  wire(0xff8a3d, [[0.012, top + 0.01, -0.005], [0.03, top + 0.028, -0.07], [0.015, 0.074, -0.122], [0.01, 0.03, -0.142]]);
+
   const glow = new THREE.PointLight(0xff8a3d, 0.8, 0.9, 2);
   glow.position.set(0, 0.05, -0.2);
   g.add(glow);
-  return { g, wheels };
+
+  return {
+    g,
+    wheels,
+    /** The line under the sensor bar: off = −1 … 1 across it (the turn pushes it to one side). */
+    sense(off, t) {
+      const p = 2 + Math.max(-1, Math.min(1, off)) * 2;
+      irMats.forEach((mat, i) => { mat.emissiveIntensity = 0.15 + 2.4 * Math.max(0, 1 - Math.abs(i - p)); });
+      ledMat.emissiveIntensity = 0.6 + 0.8 * (Math.sin(t * 3) > 0 ? 1 : 0);
+    },
+  };
 }
 
 /** Does the planet (sphere at (0, -RP, 0)) stand between a and b? */
@@ -1328,6 +1374,7 @@ export function createJourney({ small = false, audio = null, root, onFinish = nu
       robot.g.rotation.z = Math.max(-0.3, Math.min(0.3, lean));
       robot.g.position.y = LIFT + Math.abs(v) * 0.0012 * Math.sin(t * 40);
       robot.wheels.forEach((wh) => { wh.rotation.x -= (v * dt) / 0.045; });
+      robot.sense(-lean / 0.3, t);
 
       // Stations assemble as you come near.
       stations.forEach((x) => { x.uniforms.uK.value = smoothstep(x.s - 7.5 * K, x.s - 3 * K, s); });
