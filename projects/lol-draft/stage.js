@@ -63,6 +63,9 @@ const fOf = (p) => { const q = p / 100; return q >= .5 ? 1 - Math.sqrt((1 - q) /
 const SQ = { x: rot(DT)[0], y: rot(DT)[1], s: rot(DR)[0] - rot(DT)[0] }; // the square on screen
 const LANE_OF = { top: 'top', jungle: 'jungle', mid: 'mid', bot: 'bot', support: 'bot' };
 
+// the draft room (draft/map.js) draws the same map
+export { el, lerp, easeInOut, fmt, C, DL, DT, DR, DB, P, rot, LANES, LANE_OF, along, tAtX, frontX, fOf, SQ };
+
 export function mountStage(root, reduceMotion) {
   const m = MATCHES[root.dataset.match];
   let layers = new Set(), mode = 'map', played = false, timers = [], tweens = [];

@@ -50,6 +50,7 @@ p { color: var(--body); margin: 0 0 16px; }
 
 .top { max-width: 1200px; margin: 0 auto; padding: 22px 32px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .back { text-decoration: none; font-weight: 500; }
+.to-draft { color: var(--accent); text-underline-offset: 4px; }
 
 h1 { font-size: clamp(36px, 6vw, 56px); line-height: 1.08; font-weight: 500; letter-spacing: -.02em; margin: 14px 0 14px; }
 h2 { font-size: 34px; line-height: 1.15; font-weight: 500; letter-spacing: -.01em; margin: 0 0 18px; }
@@ -375,6 +376,8 @@ tr.hl td { font-weight: 600; }
 .concl { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
 .concl li { display: flex; gap: 16px; }
 .concl .mono { padding-top: 4px; }
+.try { margin: 48px 0 0; border: 1px solid var(--line); padding: 24px 28px 28px; background: rgba(11, 21, 38, .85); }
+.try h3 { margin: 0 0 8px; }
 .bin { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .bin s { color: var(--muted); text-decoration-color: var(--accent); }
 .statement { margin: 56px 0 0; border: 1px solid var(--line); padding: 26px 28px; }

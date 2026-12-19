@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Draft room — LoL Draft Predictor · Witold Korzeniewski</title>
+  <meta name="description" content="Pick two pro League of Legends teams and ten champions. A model trained on 30,066 pro games gives the chance after every pick and shows where it comes from.">
+  <meta property="og:title" content="Draft room — LoL Draft Predictor">
+  <meta property="og:description" content="Two pro teams, ten champions, one chance that moves with every pick.">
+  <meta name="theme-color" content="#0b1526">
+  <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://ddragon.leagueoflegends.com">
+  <link rel="preload" href="./model.json" as="fetch" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="./draft.css">
+</head>
+<body class="draft">
+  <a class="skip" href="#pool">Skip to the champions</a>
+
+  <header class="top">
+    <a href="../" class="back">← how the model works</a>
+    <span class="mono">draft room · rosters and champions as of 15 Nov 2026</span>
+  </header>
+
+  <main class="room" id="room">
+    <div class="room-title">
+      <h1>Draft it yourself</h1>
+      <p>Two pro teams, ten champions. The chance moves with every pick.</p>
+    </div>
+
+    <section class="board" aria-label="Draft">
+      <button type="button" class="tm blue" data-team="blue" aria-haspopup="dialog"></button>
+      <div class="chance">
+        <div class="ch-nums"><b class="blue" id="p-blue">50.0%</b><span class="mono" id="ch-note"></span><b class="orange" id="p-red">50.0%</b></div>
+        <div class="bar ch-bar"><i id="ch-fill"></i><u id="ch-ghost" hidden></u></div>
+        <div class="st-eq ch-eq" id="eq"></div>
+      </div>
+      <button type="button" class="tm red" data-team="red" aria-haspopup="dialog"></button>
+
+      <ol class="slots blue" id="slots-blue" aria-label="Blue side picks"></ol>
+
+      <div class="desk">
+        <div class="pool" id="pool">
+          <div class="turn" id="turn" aria-live="polite"></div>
+          <div class="best" id="best"></div>
+          <div class="tools">
+            <div class="roles" id="roles" role="group" aria-label="Filter champions by role"></div>
+            <input type="search" id="find" placeholder="Find a champion" aria-label="Find a champion" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="tiles" id="tiles"></div>
+        </div>
+        <div class="result" id="result" hidden>
+          <div class="rs-map" id="map"></div>
+          <div class="rs-text" id="verdict" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <ol class="slots red" id="slots-red" aria-label="Red side picks"></ol>
+    </section>
+
+    <div class="acts mono">
+      <button type="button" id="a-swap">swap sides</button>
+      <button type="button" id="a-clear">clear the picks</button>
+      <button type="button" id="a-link">copy a link to this draft</button>
+      <button type="button" id="a-final">load the Worlds 2026 final, game 4</button>
+    </div>
+
+    <section class="limits" aria-labelledby="lim-h">
+      <h2 id="lim-h">What the model can’t see</h2>
+      <ul>
+        <li><strong>Who plays what well.</strong> A champion counts the same in any player’s hands and in any role. Only results across all pro games matter, with recent patches weighing more.</li>
+        <li><strong>The plan behind five champions.</strong> Duos and whole compositions were tested and added nothing, so each pick is judged alone and against the five enemies.</li>
+        <li><strong>Anything after 15 Nov 2026.</strong> Teams play with the line-up from their last game. An empty slot counts as an average champion.</li>
+      </ul>
+      <p><a href="../">How the model was built and tested</a> · <a href="https://github.com/Witekko/lol-draft-predictor">code on GitHub</a></p>
+    </section>
+  </main>
+
+  <dialog class="teams-dlg" id="teams" aria-labelledby="tm-h">
+    <div class="td-h"><h2 id="tm-h">Choose a team</h2><button type="button" class="td-x" aria-label="Close">×</button></div>
+    <input type="search" id="tm-find" placeholder="Team, league or player" aria-label="Find a team by name, league or player" autocomplete="off" spellcheck="false">
+    <div class="td-list" id="tm-list"></div>
+  </dialog>
+
+  <noscript><p class="wrap">This page runs the model in your browser, so it needs JavaScript. <a href="../">The story of the model</a> works without it.</p></noscript>
+
+  <footer class="foot mono">
+    <p>data: Oracle's Elixir · champion icons and map: Riot Data Dragon · fan project, not a betting tool</p>
+    <p>LoL Draft Predictor isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+  </footer>
+  <script type="module" src="./draft.js"></script>
+</body>
+</html>
