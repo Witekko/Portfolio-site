@@ -112,16 +112,15 @@ export function createBusinessCard(stage, mat, { w: W, h: H, at, lean, yaw, floo
     c.fillStyle = g; c.fillRect(0, 0, PW, PH);
   };
   function draw() {
-    const { c, tex } = front, { sans, mono } = fonts();
+    const { c, tex } = front, { sans } = fonts();
     paper(c);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.fillStyle = HOT; c.font = `600 36px ${mono}`; c.fillText('wk_', 62, 88);
-    c.fillStyle = INK; c.font = `600 82px ${sans}`;
+    c.fillStyle = INK; c.font = `600 88px ${sans}`;
     c.letterSpacing = '-2px';
-    c.fillText('Witold', 58, 200); c.fillText('Korzeniewski', 58, 282);
+    c.fillText('Witold', 58, 136); c.fillText('Korzeniewski', 58, 226);
     c.letterSpacing = '0px';
     c.fillStyle = SOFT; c.font = `400 36px ${sans}`;
-    c.fillText('Industrial data engineer in Wrocław,', 62, 350); c.fillText('moving into machine learning.', 62, 396);
+    c.fillText('Industrial data engineer in Wrocław', 62, 292);
 
     // The links: pill buttons, so they read as something to click.
     c.font = `600 34px ${sans}`;
