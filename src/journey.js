@@ -670,76 +670,156 @@ function makeSolvableCube(N) {
 
 /* ---------------------------------------------------------------- robot -- */
 
-// Modelled on the real one from my studies (assets/fine-follower.gif): a cardboard plate that
-// narrows to a nose, two yellow TT gear motors with black tyres on yellow rims, a caster ball,
-// a sensor bar with five IR LEDs in front, a board and a battery holder on top, a few wires.
-// Forward is −z. The footprint is the old one (0.2 × 0.27), so the camera framing stays.
+// Half racing line follower, half F1 car (it starts under F1 lights). From the line-follower
+// races: a low, light chassis, two big driven wheels at the back, no front wheels (the nose
+// glides on a skid), and a wide sensor bar far out in front, which here is the front wing,
+// with its IR LEDs along the edge. From F1: the nose, sidepods, the halo over the cockpit,
+// an engine-cover fin, the rear wing and the blinking rear light. Forward is −z.
 function buildRobot() {
   const g = new THREE.Group();
   const add = (geo, mat, x = 0, y = 0, z = 0, parent = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); parent.add(o); return o; };
   const std = (color, roughness, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
-  const card = std(0x9c7450, 0.95), cardEdge = std(0xc9a57c, 0.95);
-  const yellow = std(0xf0b43c, 0.5), tyre = std(0x15171d, 0.9), steel = std(0x9fb0c8, 0.35, 0.8);
-  const pcb = std(0x0f4a5a, 0.6), black = std(0x0b0d14, 0.7), orange = std(0xff8a3d, 0.5);
+  const carbon = std(0x10162a, 0.45, 0.35), livery = std(0x223a72, 0.35, 0.4), hot = std(0xff8a3d, 0.4, 0.1);
+  const tyre = std(0x14161c, 0.85), rim = std(0x9fb0c8, 0.3, 0.85), dark = std(0x07090f, 0.6);
 
-  // The plate: cardboard, cut by hand, wide at the back where the wheels are, a nose in front.
-  const shape = new THREE.Shape();
-  [[-0.085, -0.13], [0.085, -0.13], [0.085, 0.02], [0.05, 0.13], [-0.05, 0.13], [-0.085, 0.02]].forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
-  const plateGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.002, bevelSegments: 1 });
-  const plate = add(plateGeo, [card, cardEdge], 0, 0.062, 0);
-  plate.rotation.x = -Math.PI / 2;   // shape y → −z (the nose forward), depth → up
+  // Floor: one flat plate, narrow nose, wide at the back.
+  const floor = new THREE.Shape();
+  [[-0.072, -0.11], [0.072, -0.11], [0.072, 0.03], [0.03, 0.08], [0.016, 0.19], [-0.016, 0.19], [-0.03, 0.08], [-0.072, 0.03]]
+    .forEach(([x, y], i) => (i ? floor.lineTo(x, y) : floor.moveTo(x, y)));
+  const plank = add(new THREE.ExtrudeGeometry(floor, { depth: 0.006, bevelEnabled: false }), carbon, 0, 0.018, 0);
+  plank.rotation.x = -Math.PI / 2;   // shape y → −z (the nose forward)
 
-  // Gear motors under the plate, at the back; the wheels sit on their shafts.
+  // Monocoque and nose: a flattened capsule with a cone dropping to the front wing.
+  const tub = add(new THREE.CapsuleGeometry(0.027, 0.17, 6, 14), livery, 0, 0.046, -0.005);
+  tub.rotation.x = Math.PI / 2;
+  tub.scale.set(1, 1, 0.68);
+  const nose = add(new THREE.ConeGeometry(0.022, 0.1, 14), livery, 0, 0.034, -0.15);
+  nose.rotation.x = -Math.PI / 2 - 0.2;   // tip forward and a little down
+  nose.scale.set(1, 1, 0.65);
+  add(new THREE.BoxGeometry(0.012, 0.002, 0.2), hot, 0, 0.065, -0.04);   // the stripe along the top
+
+  // Sidepods (the battery inside), the cockpit with the halo, the engine-cover fin.
+  [-1, 1].forEach((sx) => {
+    const pod = add(new THREE.CapsuleGeometry(0.018, 0.07, 4, 10), livery, sx * 0.047, 0.04, 0.01);
+    pod.rotation.x = Math.PI / 2;
+    pod.scale.set(1, 1, 0.75);
+    add(new THREE.BoxGeometry(0.004, 0.012, 0.05), hot, sx * 0.066, 0.042, -0.005);   // inlet edge
+  });
+  const cockpit = add(new THREE.SphereGeometry(0.017, 14, 8), dark, 0, 0.062, -0.005);
+  cockpit.scale.set(0.9, 0.4, 1.4);
+  const halo = add(new THREE.TorusGeometry(0.02, 0.0025, 6, 18, Math.PI), carbon, 0, 0.078, 0.0);
+  halo.rotation.x = -Math.PI / 2;   // the arc in front of the cockpit, open to the back
+  add(new THREE.BoxGeometry(0.004, 0.016, 0.004), carbon, 0, 0.07, -0.02);
+  add(new THREE.BoxGeometry(0.003, 0.028, 0.07), livery, 0, 0.074, 0.062);
+
+  // Rear wheels on small motors (a line follower drives only these).
   const wheels = [-1, 1].map((sx) => {
-    add(new THREE.BoxGeometry(0.034, 0.03, 0.06), yellow, sx * 0.072, 0.045, 0.06);
-    add(new THREE.CylinderGeometry(0.011, 0.011, 0.034, 12), steel, sx * 0.072, 0.045, 0.013).rotation.x = Math.PI / 2;   // the motor can
+    add(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 12), rim, sx * 0.064, 0.045, 0.075).rotation.z = Math.PI / 2;
     const wg = new THREE.Group();
-    wg.position.set(sx * 0.118, 0.045, 0.06);
+    wg.position.set(sx * 0.1, 0.045, 0.075);
     g.add(wg);
-    add(new THREE.CylinderGeometry(0.045, 0.045, 0.026, 28), tyre, 0, 0, 0, wg).rotation.z = Math.PI / 2;
-    add(new THREE.CylinderGeometry(0.031, 0.031, 0.028, 20), yellow, 0, 0, 0, wg).rotation.z = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 30), tyre, 0, 0, 0, wg).rotation.z = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.029, 0.029, 0.042, 20), rim, 0, 0, 0, wg).rotation.z = Math.PI / 2;
+    const band = add(new THREE.TorusGeometry(0.037, 0.0022, 6, 28), hot, sx * 0.0205, 0, 0, wg);
+    band.rotation.y = Math.PI / 2;
     for (let k = 0; k < 5; k++) {   // holes in the rim: they show the wheel turning
       const a = (k / 5) * Math.PI * 2;
-      add(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 8), black, 0, Math.cos(a) * 0.019, Math.sin(a) * 0.019, wg).rotation.z = Math.PI / 2;
+      add(new THREE.CylinderGeometry(0.0055, 0.0055, 0.044, 8), dark, 0, Math.cos(a) * 0.018, Math.sin(a) * 0.018, wg).rotation.z = Math.PI / 2;
     }
     return wg;
   });
 
-  // Caster ball under the nose.
-  add(new THREE.CylinderGeometry(0.008, 0.01, 0.035, 10), black, 0, 0.044, -0.09);
-  add(new THREE.SphereGeometry(0.012, 14, 10), steel, 0, 0.013, -0.09);
+  // Rear wing: two endplates, the main plane, a flap, one pylon; the rain light under it.
+  [-1, 1].forEach((sx) => add(new THREE.BoxGeometry(0.004, 0.05, 0.042), carbon, sx * 0.075, 0.088, 0.118));
+  add(new THREE.BoxGeometry(0.15, 0.004, 0.032), hot, 0, 0.104, 0.114);
+  const flap = add(new THREE.BoxGeometry(0.15, 0.003, 0.016), carbon, 0, 0.112, 0.134);
+  flap.rotation.x = -0.45;
+  add(new THREE.BoxGeometry(0.006, 0.05, 0.012), carbon, 0, 0.078, 0.11);
+  const ledMat = std(0x3a0a06, 0.4, 0, { emissive: 0xff3a1a, emissiveIntensity: 1.2 });
+  add(new THREE.BoxGeometry(0.014, 0.008, 0.004), ledMat, 0, 0.06, 0.118);   // on the back of the pylon
 
-  // Sensor bar sticking out in front, low over the line, five IR LEDs on top.
-  add(new THREE.BoxGeometry(0.012, 0.04, 0.008), black, 0, 0.045, -0.128);
-  add(new THREE.BoxGeometry(0.11, 0.004, 0.024), pcb, 0, 0.024, -0.152);
+  // Front wing = the sensor bar: wide, low, far ahead; a flap, endplates, IR LEDs on the edge,
+  // and the skid under the nose that it glides on.
+  add(new THREE.BoxGeometry(0.2, 0.004, 0.03), carbon, 0, 0.014, -0.198);
+  const fflap = add(new THREE.BoxGeometry(0.18, 0.003, 0.012), hot, 0, 0.019, -0.184);
+  fflap.rotation.x = 0.35;
+  [-1, 1].forEach((sx) => add(new THREE.BoxGeometry(0.004, 0.02, 0.036), carbon, sx * 0.1, 0.02, -0.198));
+  add(new THREE.SphereGeometry(0.007, 10, 8), rim, 0, 0.007, -0.17);
   const irMats = [];
-  for (let i = 0; i < 5; i++) {
+  const NIR = 9;
+  for (let i = 0; i < NIR; i++) {
     const mat = std(0x3a1408, 0.4, 0, { emissive: 0xff4a1a, emissiveIntensity: 0.15 });
     irMats.push(mat);
-    add(new THREE.BoxGeometry(0.009, 0.005, 0.009), black, -0.04 + i * 0.02, 0.028, -0.148);
-    add(new THREE.SphereGeometry(0.0035, 8, 6), mat, -0.04 + i * 0.02, 0.032, -0.158);
+    add(new THREE.SphereGeometry(0.0032, 8, 6), mat, -0.08 + (i * 0.16) / (NIR - 1), 0.018, -0.213);
   }
 
-  // On top: the board (chip, USB socket, two header strips, a status LED) and the battery holder.
-  const top = 0.074;
-  add(new THREE.BoxGeometry(0.07, 0.004, 0.095), pcb, 0, top, 0.045);
-  add(new THREE.BoxGeometry(0.03, 0.005, 0.011), black, 0.008, top + 0.004, 0.05);
-  add(new THREE.BoxGeometry(0.016, 0.011, 0.014), steel, -0.02, top + 0.007, 0.088);
-  [-1, 1].forEach((sx) => add(new THREE.BoxGeometry(0.006, 0.008, 0.07), black, sx * 0.03, top + 0.006, 0.04));
-  const ledMat = std(0xff8a3d, 0.4, 0, { emissive: 0xff5a10, emissiveIntensity: 1.2 });
-  add(new THREE.SphereGeometry(0.004, 8, 6), ledMat, 0.022, top + 0.004, 0.01);
-  add(new THREE.BoxGeometry(0.075, 0.02, 0.05), black, 0, top + 0.006, -0.055);
-  [-1, 1].forEach((sx) => add(new THREE.CylinderGeometry(0.0085, 0.0085, 0.066, 12), orange, sx * 0.012, top + 0.017, -0.055).rotation.z = Math.PI / 2);
-
-  // A few wires: board to the motors and forward to the sensor bar.
-  const wire = (color, pts) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 20, 0.0022, 5), std(color, 0.6));
-  wire(0xd2483c, [[-0.03, top + 0.01, 0.02], [-0.055, top + 0.02, 0.035], [-0.082, 0.07, 0.05], [-0.075, 0.06, 0.06]]);
-  wire(0x2c3c66, [[0.03, top + 0.01, 0.025], [0.058, top + 0.02, 0.04], [0.082, 0.07, 0.05], [0.075, 0.06, 0.06]]);
-  wire(0xe8ecf4, [[-0.01, top + 0.01, -0.005], [-0.02, top + 0.03, -0.06], [-0.012, 0.075, -0.12], [-0.008, 0.03, -0.142]]);
-  wire(0xff8a3d, [[0.012, top + 0.01, -0.005], [0.03, top + 0.028, -0.07], [0.015, 0.074, -0.122], [0.01, 0.03, -0.142]]);
+  // Details, mostly what the camera behind the car sees.
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  const rod = (a, b, mat, r = 0.0018) => {   // a thin strut from a to b
+    _a.set(...a); _b.set(...b);
+    const len = _a.distanceTo(_b);
+    const o = add(new THREE.CylinderGeometry(r, r, len, 6), mat, (_a.x + _b.x) / 2, (_a.y + _b.y) / 2, (_a.z + _b.z) / 2);
+    o.quaternion.setFromUnitVectors(_up, _b.sub(_a).normalize());
+    return o;
+  };
+  const white = std(0xe8ecf4, 0.35, 0.1);
+  // the driver's helmet with its visor, the roll hoop with its intake, the onboard camera
+  add(new THREE.SphereGeometry(0.011, 16, 12), white, 0, 0.07, 0.002);
+  add(new THREE.BoxGeometry(0.017, 0.0045, 0.006), dark, 0, 0.072, -0.007);
+  add(new THREE.BoxGeometry(0.0225, 0.003, 0.003), hot, 0, 0.078, 0.002);   // helmet stripe
+  const hoop = add(new THREE.CapsuleGeometry(0.009, 0.012, 4, 10), livery, 0, 0.084, 0.022);
+  hoop.rotation.x = 0.35;
+  add(new THREE.CircleGeometry(0.006, 12), dark, 0, 0.088, 0.0125).rotation.x = Math.PI + 0.35;
+  add(new THREE.BoxGeometry(0.008, 0.004, 0.012), hot, 0, 0.1, 0.026);
+  // mirrors on stalks, turning vanes, cooling louvres on the sidepods
+  [-1, 1].forEach((sx) => {
+    rod([sx * 0.038, 0.056, -0.03], [sx * 0.056, 0.072, -0.034], carbon);
+    add(new THREE.BoxGeometry(0.015, 0.008, 0.004), carbon, sx * 0.059, 0.074, -0.036);
+    add(new THREE.BoxGeometry(0.012, 0.006, 0.001), rim, sx * 0.059, 0.074, -0.0335);
+    add(new THREE.BoxGeometry(0.002, 0.016, 0.032), carbon, sx * 0.062, 0.03, -0.066).rotation.y = sx * 0.18;
+    for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(0.02, 0.0015, 0.0035), dark, sx * 0.047, 0.0545, 0.018 + k * 0.011);
+  });
+  // rear suspension: wishbones and a push rod to each wheel hub
+  [-1, 1].forEach((sx) => {
+    const hub = [sx * 0.08, 0.05, 0.075], hubLo = [sx * 0.08, 0.036, 0.075];
+    rod([sx * 0.022, 0.058, 0.048], hub, carbon);
+    rod([sx * 0.022, 0.058, 0.09], hub, carbon);
+    rod([sx * 0.022, 0.03, 0.05], hubLo, carbon);
+    rod([sx * 0.022, 0.03, 0.092], hubLo, carbon);
+    rod([sx * 0.02, 0.064, 0.07], hubLo, rim, 0.0014);
+  });
+  // diffuser: a ramp with strakes; the exhaust above the rain light
+  const ramp = add(new THREE.BoxGeometry(0.12, 0.002, 0.03), carbon, 0, 0.028, 0.122);
+  ramp.rotation.x = -0.35;
+  for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(0.0018, 0.01, 0.028), carbon, -0.03 + k * 0.03, 0.03, 0.12);
+  const pipe = add(new THREE.CylinderGeometry(0.0055, 0.0055, 0.022, 12), rim, 0, 0.074, 0.104);
+  pipe.rotation.x = Math.PI / 2;
+  add(new THREE.CircleGeometry(0.0038, 12), dark, 0, 0.074, 0.1152);
+  // rear wing: orange tops on the endplates, louvres, the DRS pod, and the site's mark on the main plane
+  [-1, 1].forEach((sx) => {
+    add(new THREE.BoxGeometry(0.0062, 0.0025, 0.042), hot, sx * 0.075, 0.1135, 0.118);
+    for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(0.0012, 0.0022, 0.03), dark, sx * 0.0773, 0.074 + k * 0.008, 0.118);
+  });
+  add(new THREE.BoxGeometry(0.01, 0.006, 0.01), carbon, 0, 0.117, 0.13);
+  const mark = document.createElement('canvas');
+  mark.width = 256; mark.height = 64;
+  const mc = mark.getContext('2d');
+  mc.fillStyle = '#0a1228';
+  mc.font = `700 46px ${getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || 'monospace'}`;
+  mc.textAlign = 'center'; mc.textBaseline = 'middle';
+  mc.fillText('wk_', 128, 34);
+  const markTex = new THREE.CanvasTexture(mark);
+  markTex.colorSpace = THREE.SRGBColorSpace;
+  markTex.anisotropy = 4;
+  add(new THREE.PlaneGeometry(0.09, 0.0225), new THREE.MeshBasicMaterial({ map: markTex, transparent: true }), 0, 0.1063, 0.114).rotation.x = -Math.PI / 2;
+  // wheel nuts (they turn with the wheels)
+  wheels.forEach((wg) => add(new THREE.CylinderGeometry(0.0065, 0.0065, 0.047, 6), hot, 0, 0, 0, wg).rotation.z = Math.PI / 2);
+  // front wing pylons from the nose, a sensor behind each IR LED
+  [-1, 1].forEach((sx) => rod([sx * 0.008, 0.028, -0.168], [sx * 0.024, 0.016, -0.192], carbon));
+  for (let i = 0; i < NIR; i++) add(new THREE.BoxGeometry(0.0065, 0.003, 0.006), dark, -0.08 + (i * 0.16) / (NIR - 1), 0.0175, -0.206);
 
   const glow = new THREE.PointLight(0xff8a3d, 0.8, 0.9, 2);
-  glow.position.set(0, 0.05, -0.2);
+  glow.position.set(0, 0.05, -0.24);
   g.add(glow);
 
   return {
@@ -747,9 +827,9 @@ function buildRobot() {
     wheels,
     /** The line under the sensor bar: off = −1 … 1 across it (the turn pushes it to one side). */
     sense(off, t) {
-      const p = 2 + Math.max(-1, Math.min(1, off)) * 2;
-      irMats.forEach((mat, i) => { mat.emissiveIntensity = 0.15 + 2.4 * Math.max(0, 1 - Math.abs(i - p)); });
-      ledMat.emissiveIntensity = 0.6 + 0.8 * (Math.sin(t * 3) > 0 ? 1 : 0);
+      const p = (NIR - 1) / 2 * (1 + Math.max(-1, Math.min(1, off)));
+      irMats.forEach((mat, i) => { mat.emissiveIntensity = 0.15 + 2.4 * Math.max(0, 1 - Math.abs(i - p) / 1.3); });
+      ledMat.emissiveIntensity = Math.sin(t * 6) > 0 ? 2.2 : 0.25;   // the F1 rain light
     },
   };
 }
