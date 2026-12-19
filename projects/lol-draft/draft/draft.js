@@ -132,20 +132,118 @@ function pick(c) {
 
 /** Pointing at a champion shows where it would land and what it would do. Nothing is picked yet. */
 let ghostAt = null;
-function preview(c) {
+function clearGhost() {
   if (ghostAt) { ghostAt = null; renderSlots(); }
-  const ghost = $('#ch-ghost');
-  ghost.hidden = true;
-  if (!c || filled().includes(c.i) || (isDone() && !slot)) return;
-  const side = turn(), r = landing(side, c), o = slotEls[side][r];
+  $('#ch-ghost').hidden = true;
+}
+/** value: points for the champion's own side; p: blue's chance if it happened */
+function ghostIn(side, r, c, value, p) {
+  const o = slotEls[side][r], bar = $('#ch-ghost');
   ghostAt = o;
   o.li.classList.add('ghost');
   o.img.hidden = false; o.img.src = `${DD}champion/${c.id}.png`;
-  o.name.textContent = c.name; o.val.textContent = fmt(gain[c.i]);
-  const g = side === 'blue' ? gain[c.i] : -gain[c.i], from = now.p + Math.min(0, g);
-  ghost.hidden = false; ghost.className = ink(g > 0 ? 'blue' : 'red');
-  ghost.style.left = `${from}%`; ghost.style.width = `${Math.abs(g)}%`;
+  o.name.textContent = c.name; o.val.textContent = fmt(value);
+  bar.hidden = false;
+  bar.style.left = `${Math.min(p, now.p)}%`; bar.style.width = `${Math.abs(p - now.p)}%`;
 }
+function preview(c) {
+  if (drag) return;
+  clearGhost();
+  if (!c || filled().includes(c.i) || (isDone() && !slot)) return;
+  const side = turn();
+  ghostIn(side, landing(side, c), c, gain[c.i], now.p + (side === 'blue' ? gain[c.i] : -gain[c.i]));
+}
+
+// ---------- dragging (mouse and pen; on touch a drag scrolls, so there it stays a tap) ----------
+// From the champions onto any slot, from one slot to another (two filled slots trade), or from a slot back to the champions.
+let drag = null;   // { c, from: { side, role } | null, el, x, y, over, box }
+/** The picks after dropping on side/role; with no target, after putting the champion back. */
+function dropped({ c, from }, to) {
+  const picks = { blue: [...S.picks.blue], red: [...S.picks.red] };
+  if (from) picks[from.side][from.role] = to ? picks[to.side][to.role] : null;
+  if (to) picks[to.side][to.role] = c.i;
+  return picks;
+}
+function slotAt(x, y) {
+  const li = document.elementFromPoint(x, y)?.closest('.slots li');
+  if (!li) return null;
+  for (const side of ['blue', 'red']) { const role = slotEls[side].findIndex((o) => o.li === li); if (role >= 0) return { side, role }; }
+  return null;
+}
+function liftOff(e) {
+  const b = document.createElement('div');
+  b.className = 'carry'; b.innerHTML = `<img alt="" width="56" height="56" src="${DD}champion/${drag.c.id}.png">`;
+  document.body.appendChild(b);
+  drag.box = b;
+  clearGhost();
+  drag.el.setPointerCapture(e.pointerId);
+  document.body.classList.add('is-dragging');
+}
+function endDrag(commit) {
+  const d = drag;
+  drag = null;
+  removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onCancel); removeEventListener('keydown', onEsc, true);
+  if (!d.box) return;   // never moved: an ordinary click
+  // the click that follows a drag must not pick the champion again
+  const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
+  addEventListener('click', eat, { capture: true, once: true });
+  setTimeout(() => removeEventListener('click', eat, true), 0);
+  document.body.classList.remove('is-dragging');
+  if (commit) {
+    d.box.remove();
+    S.picks = commit.picks;
+    slot = null; role = null; example = false;
+    $('#find').value = '';
+    render();
+    if (commit.to) { const li = slotEls[commit.to.side][commit.to.role].li; li.classList.remove('in'); void li.offsetWidth; li.classList.add('in'); }
+    return;
+  }
+  clearGhost();
+  if (reduceMotion()) { d.box.remove(); return; }
+  d.box.classList.add('back');   // a miss: it goes back where it came from
+  d.box.style.transform = `translate(${d.x - 28}px, ${d.y - 28}px) scale(.8)`;
+  setTimeout(() => d.box.remove(), 220);
+}
+function onMove(e) {
+  if (!drag.box) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; liftOff(e); }
+  drag.box.style.transform = `translate(${e.clientX - 28}px, ${e.clientY - 28}px)`;
+  let to = slotAt(e.clientX, e.clientY);
+  if (to && drag.from && to.side === drag.from.side && to.role === drag.from.role) to = null;
+  const key = to ? `${to.side}${to.role}` : '';
+  if (key === drag.over) return;
+  drag.over = key;
+  drag.box.classList.toggle('in-slot', !!to);   // the slot shows it now, with its points
+  clearGhost();
+  if (!to) return;
+  const next = { ...S, picks: dropped(drag, to) };
+  ghostIn(to.side, to.role, drag.c, M.worth(next, to.side, to.role), M.evaluate(next).p);
+}
+function onUp(e) {
+  if (!drag.box) { endDrag(); return; }
+  const to = slotAt(e.clientX, e.clientY), same = to && drag.from && to.side === drag.from.side && to.role === drag.from.role;
+  const back = !to && drag.from && document.elementFromPoint(e.clientX, e.clientY)?.closest('#pool');
+  endDrag((to && !same) || back ? { picks: dropped(drag, to), to } : null);
+}
+const onCancel = () => endDrag();
+function onEsc(e) { if (e.key === 'Escape') { e.stopPropagation(); endDrag(); } }
+addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || e.pointerType === 'touch' || drag) return;
+  const el = e.target.closest?.('.tile, #best button, .slot');
+  if (!el) return;
+  let c, from = null;
+  if (el.classList.contains('slot')) {
+    for (const side of ['blue', 'red']) { const r = slotEls[side].findIndex((o) => o.btn === el); if (r >= 0) from = { side, role: r }; }
+    const i = S.picks[from.side][from.role];
+    if (i === null) return;
+    c = M.champions[i];
+  } else {
+    c = M.champions[el.dataset.c ?? tiles.indexOf(el)];
+    if (filled().includes(c.i)) return;
+  }
+  drag = { c, from, el, x: e.clientX, y: e.clientY, over: '', box: null };
+  addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onCancel); addEventListener('keydown', onEsc, true);
+});
+document.addEventListener('dragstart', (e) => { if (e.target.closest?.('.board')) e.preventDefault(); });   // not the browser's own image drag
 
 // ---------- drawing ----------
 let now = M.evaluate(S), shown = now.p, raf = 0;
