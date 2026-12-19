@@ -122,13 +122,13 @@
         <!-- Shown in the side panel when the card is clicked -->
         <template class="details">
           <p class="context mono">Personal project · in daily use</p>
-          <p>The project I’m proudest of, and one I open every day. It imports my transaction history from XTB (Excel/CSV), calculates stock-market tax and realised gains with a FIFO algorithm, shows how much my IKE (a Polish tax-sheltered retirement account) saves me, and tracks performance on TWR/MWR charts with asset-allocation analysis.</p>
-          <p>On top of that: news for every company I hold, market data from the Yahoo Finance API and a stack of financial ratios.</p>
+          <p>I open it every day. It imports my transaction history from XTB (Excel/CSV), works out realised gains and stock-market tax with a FIFO algorithm, and shows how much my IKE, a Polish tax-sheltered retirement account, saves me.</p>
+          <p>It also has TWR/MWR performance charts, asset allocation, financial ratios and news for every company I hold.</p>
           <ul class="tags mono"><li>Python</li><li>Django</li><li>Pandas</li><li>Chart.js</li><li>Yahoo Finance API</li></ul>
         </template>
       </section>
 
-      <section class="scene project" id="p-lol" data-skills="Python, Pandas, scikit-learn, Model validation, Statistics, JavaScript" data-media="./assets/lol-draft-preview.jpg" data-demo="./projects/lol-draft/" data-repo="https://github.com/Witekko/lol-draft-predictor">
+      <section class="scene project" id="p-lol" data-skills="Python, Pandas, scikit-learn, Model validation, Statistics, JavaScript" data-media="./assets/lol-draft-preview.jpg" data-demo="./projects/lol-draft/" data-demo-label="See how it works" data-try="./projects/lol-draft/draft/" data-try-label="Draft it yourself" data-repo="https://github.com/Witekko/lol-draft-predictor">
         <div class="copy">
           <p class="index mono">02 <span>/ 08 · machine learning</span></p>
           <h2>LoL Draft Predictor</h2>
@@ -137,10 +137,9 @@
         <!-- Shown in the side panel when the card is clicked -->
         <template class="details">
           <p class="context mono">Data science · machine learning · 2026</p>
-          <p>From EDA to a calibrated model: the chance of winning a pro League of Legends game from four features, each built only from games played before the match. Player Elo with a league pyramid, experience, champion strength above what the team’s rating predicted (recent patches weigh more, rare picks are shrunk toward zero) and counters. A logistic regression on top, so every prediction splits into side, teams, champions and counters.</p>
-          <p>Validated walk-forward: every period predicted by a model trained only on earlier games, the test set opened once. Five more draft ideas (duos, full compositions, first pick, blind vs counter pick, team composition) were tested the same way and dropped because they did not help.</p>
-          <p>On the test games it calls 67.2% of results right, and its chances are calibrated: when it says 70%, the favourite wins about 70% of the time. The draft matters most in near-even games. The page tells the story on one game, the MSI 2026 final, and in the <a href="./projects/lol-draft/draft/">draft room</a> you can pick your own ten champions. A fan project, not a betting tool.</p>
-          <ul class="tags mono"><li>Python</li><li>Logistic regression</li><li>Elo ratings</li><li>Walk-forward validation</li><li>Calibration</li></ul>
+          <p>A logistic regression turns team strength, experience, champion picks and counters into a chance of winning, using only games played before the match.</p>
+          <p>On a test set opened once it calls 67.2% of results right, and its chances are calibrated: when it says 70%, the favourite wins about 70% of the time. A fan project, not a betting tool.</p>
+          <ul class="tags mono"><li>Python</li><li>scikit-learn</li><li>Elo ratings</li><li>Walk-forward validation</li><li>Calibration</li></ul>
         </template>
       </section>
 
@@ -153,9 +152,8 @@
         <!-- Shown in the side panel when the card is clicked -->
         <template class="details">
           <p class="context mono">Master’s thesis · Wrocław University of Economics and Business · 2025</p>
-          <p><em>Analysis of the Marketing Strategy Applied by G2 Esports</em> (original title: <em lang="pl">Analiza strategii marketingowej stosowanej przez organizację G2 Esports</em>). It argues that esports marketing works best on three pillars: a steady publishing cadence, bridges from short to long formats, and light localisation without splitting channels.</p>
-          <p>Two data streams: a 30-day benchmark of G2 and comparable organisations on X, Instagram, TikTok and YouTube (plus a yearly YouTube trend), and a survey of 50 Polish viewers of G2 content. Seven composite indices (EDI, PQP, LWI, GO, GAI, CTR, PMI) link the supply side with the demand side, tested with Spearman rank correlations and Benjamini–Hochberg correction.</p>
-          <p>A steady weekly rhythm, a structured “match package” and simple localisation (captions, playlists, time cues for EMEA/PL viewers) went together with subscription intent and engagement, while attachment to the brand explained willingness to support better than how often people see the content.</p>
+          <p>I set 30 days of posts by G2 and similar organisations on four platforms against a survey of 50 Polish viewers: seven composite indices, tested with Spearman correlations and Benjamini–Hochberg correction.</p>
+          <p>It argues for three pillars: a steady publishing rhythm, bridges from short to long formats, and light localisation without splitting channels.</p>
           <ul class="tags mono"><li>Data analysis</li><li>Survey · N = 50</li><li>Spearman + BH</li><li>Marketing</li></ul>
         </template>
       </section>
@@ -372,8 +370,10 @@
   <!-- Inspect: opened by clicking the presented card -->
   <div class="inspect" id="inspect" role="dialog" aria-modal="true" aria-labelledby="inspect-title" hidden>
     <aside class="inspect-panel" data-lenis-prevent>
-      <button type="button" class="about-close mono" id="inspect-close">← Back <kbd>Esc</kbd></button>
-      <p class="index mono" id="inspect-index"></p>
+      <div class="inspect-top">
+        <button type="button" class="about-close mono" id="inspect-close">← Back <kbd>Esc</kbd></button>
+        <p class="index mono" id="inspect-index"></p>
+      </div>
       <h2 id="inspect-title"></h2>
       <div class="inspect-body" id="inspect-body"></div>
       <div class="links" id="inspect-links"></div>

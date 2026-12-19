@@ -451,22 +451,29 @@ html.is-game, html.is-game body { touch-action: none; overscroll-behavior: none;
 .inspect[hidden] { display: none; }
 .inspect-panel {
   pointer-events: auto;
-  width: min(30rem, 38vw); max-height: 100%; overflow: auto; overscroll-behavior: contain;
-  padding: 26px 28px 28px; border-radius: 20px;
+  width: min(30rem, max(38vw, 25rem)); max-height: 100%; display: flex; flex-direction: column;
+  padding: 22px 28px 26px; border-radius: 20px;
   background: rgba(6, 14, 34, .8); border: 1px solid var(--line);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   opacity: 0; transform: translateX(24px);
   transition: opacity .5s ease, transform .5s var(--ease-out);
 }
 .inspect.is-open .inspect-panel { opacity: 1; transform: none; transition-delay: .5s; }
-.inspect-panel .about-close { top: 0; margin: 0 0 22px; }   /* sticks to the top of the panel, not 76px down (that is for the full-screen About) */
-.inspect-panel .index { margin: 0 0 8px; }
+.inspect-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.inspect-panel .about-close { position: static; margin: 0; }
+.inspect-panel .index { margin: 0; }
+/* the text gives way first, the title and the buttons never leave the panel */
+.inspect-body { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.inspect-body.has-more { -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent); mask-image: linear-gradient(#000 calc(100% - 36px), transparent); }
 .inspect-panel h2 { font-size: clamp(28px, 2.6vw, 38px); }
-.inspect-body .context { margin: 14px 0 0; font-size: 12px; color: var(--hot); letter-spacing: .02em; }
-.inspect-body p:not(.context) { margin: 14px 0 0; color: #c3d0e8; font-size: 16px; line-height: 1.6; text-wrap: pretty; }
+.inspect-body .context { margin: 12px 0 0; font-size: 12px; color: var(--hot); letter-spacing: .02em; }
+.inspect-body p:not(.context) { margin: 12px 0 0; color: #c3d0e8; font-size: 15.5px; line-height: 1.55; text-wrap: pretty; }
 .inspect-body em { color: var(--ink); }
-.inspect-body .tags { margin-top: 20px; }
-.inspect-panel .links { margin-top: 24px; }
+.inspect-body .tags { margin-top: 16px; gap: 6px; }
+.inspect-body .tags li { padding: 4px 9px; font-size: 12.5px; }
+.inspect-panel .links { flex: none; gap: 10px; margin-top: 20px; }
+@media (max-height: 720px) and (min-width: 861px) { .inspect { padding-bottom: 14px; } }
+.inspect-panel .links .btn { min-height: 42px; padding: 0 18px; }
 
 /* -------------------------------------------------------- no WebGL -- */
 .fallback { display: none; }
@@ -507,7 +514,11 @@ html.is-game, html.is-game body { touch-action: none; overscroll-behavior: none;
   .about-inner { padding: 0 18px 14svh; }
   .chapter { justify-content: flex-end; padding-bottom: 8svh; }
   .inspect { align-items: flex-end; justify-content: center; padding: 0 10px 10px; }
-  .inspect-panel { width: 100%; max-height: 52svh; transform: translateY(24px); }
+  .inspect-panel { width: 100%; max-height: 56svh; padding: 16px 18px 18px; transform: translateY(24px); }
+  .inspect-top { margin-bottom: 12px; }
+  .inspect-panel h2 { font-size: 25px; }
+  .inspect-panel .links { gap: 8px; margin-top: 14px; }
+  .inspect-panel .links .btn { min-height: 40px; padding: 0 14px; font-size: 14px; }
 }
 
 /* ---------------------------------------------------------------- gate -- */

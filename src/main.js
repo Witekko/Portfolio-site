@@ -511,6 +511,7 @@ async function init() {
   const inspectEl = $('#inspect');
   const inspectClose = $('#inspect-close');
   const inspectPanel = inspectEl.querySelector('.inspect-panel');
+  const inspectBody = $('#inspect-body');   // only the text scrolls, if it has to: the buttons stay in view
   let inspectTarget = 0, inspectT = 0, inspectK = -1, cardHover = false, inspectFocus = null;
   let inspectSpeed = 1.1, inspectScrollY = 0;
   function openInspect(k) {
@@ -520,7 +521,7 @@ async function init() {
     $('#inspect-index').textContent = `${String(k + 1).padStart(2, '0')} / ${String(projectEls.length).padStart(2, '0')}`;
     $('#inspect-title').textContent = el.querySelector('h2').textContent;
     // Context + the full story of the project, from the section's <template class="details">.
-    $('#inspect-body').replaceChildren(el.querySelector('template.details').content.cloneNode(true));
+    inspectBody.replaceChildren(el.querySelector('template.details').content.cloneNode(true));
     const links = $('#inspect-links');
     links.replaceChildren();
     const add = (href, label, primary) => {
@@ -529,14 +530,16 @@ async function init() {
       a.href = href; a.rel = 'noopener'; a.target = '_blank'; a.textContent = label;
       links.appendChild(a);
     };
-    if (el.dataset.demo) add(el.dataset.demo, 'Open live demo', true);
+    if (el.dataset.demo) add(el.dataset.demo, el.dataset.demoLabel || 'Open live demo', true);
+    if (el.dataset.try) add(el.dataset.try, el.dataset.tryLabel, false);
     if (el.dataset.pdf) add(el.dataset.pdf, 'Read the thesis (PDF)', true);
     if (el.dataset.repo) add(el.dataset.repo, 'Code on GitHub', !el.dataset.demo && !el.dataset.pdf);
     if (el.dataset.legacy) add(el.dataset.legacy, 'See the first version', false);
     inspectFocus = document.activeElement;
     inspectScrollY = scrollY;
-    inspectPanel.scrollTop = 0;
     inspectEl.hidden = false;
+    inspectBody.scrollTop = 0;
+    inspectFade();
     requestAnimationFrame(() => inspectEl.classList.add('is-open'));
     document.body.classList.add('is-inspect');
     inspectTarget = 1;
@@ -544,6 +547,10 @@ async function init() {
     inspectSpeed = 1.1;
     setTimeout(() => { if (inspectTarget === 1) inspectClose.focus({ preventScroll: true }); }, reduceMotion ? 0 : 600);
   }
+  // a soft edge at the bottom of the text while there is more to read
+  const inspectFade = () => inspectBody.classList.toggle('has-more', inspectBody.scrollHeight - inspectBody.clientHeight - inspectBody.scrollTop > 4);
+  inspectBody.addEventListener('scroll', inspectFade, { passive: true });
+  addEventListener('resize', () => { if (inspectTarget === 1) inspectFade(); });
   function closeInspect(fast = false) {
     if (inspectTarget === 0) return;
     inspectTarget = 0;
@@ -558,7 +565,7 @@ async function init() {
 
   // Scrolling while a card is up close lets the card go: the page keeps scrolling, the zoom fades out.
   // (Scrolling inside the panel, when it has more text than fits, is left alone.)
-  const scrollsPanel = (e) => e.target.closest?.('.inspect-panel') && inspectPanel.scrollHeight > inspectPanel.clientHeight + 2;
+  const scrollsPanel = (e) => e.target.closest?.('.inspect-panel') && inspectBody.scrollHeight > inspectBody.clientHeight + 2;
   const letGo = (e) => { if (inspectTarget === 1 && !scrollsPanel(e)) closeInspect(true); };
   addEventListener('wheel', letGo, { passive: true });
   addEventListener('touchmove', letGo, { passive: true });
@@ -1213,7 +1220,7 @@ async function init() {
     gate.leave(reduceMotion);
   });
   if (new URLSearchParams(location.search).has("about")) openAbout();   // debug: ?about=1
-  if (params.has('debug') || params.has('audiotest')) window.__debug = { get seqT() { return seqT; }, set seqT(v) { seqT = v; }, get jump() { return jump; }, get pArm() { return pArm; }, THREE, robot, camera, audio, lenis, journey, get ttt() { return ttt; }, games: GAMES };   // for automated checks
+  if (params.has('debug') || params.has('audiotest')) window.__debug = { get seqT() { return seqT; }, set seqT(v) { seqT = v; }, get jump() { return jump; }, get pArm() { return pArm; }, THREE, robot, camera, audio, lenis, journey, get ttt() { return ttt; }, games: GAMES, openInspect, closeInspect };   // for automated checks
 }
 
 /** Without WebGL there are no cards to click: show each project's details right under it. */
