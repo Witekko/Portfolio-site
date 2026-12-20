@@ -20,7 +20,7 @@ import * as F from './formations.js';
 import { createRobotStage, SIGN_START, GAME_READY, CARD_SHOWN, FLOOR_Y, BASE } from './robot.js';
 import { createTicTacToe } from './ttt.js';
 import { createLineFollower } from './lf.js';
-import { track } from './consent.js';
+import { track as logEvent } from './consent.js';   // not "track": init() has its own track() for the pointer
 import { createCursor } from './cursor.js';
 import { createDust, createFloor } from './world.js';
 import { createAudio } from './audio.js';
@@ -255,7 +255,7 @@ async function init() {
   robot.stage.add(floor.points);
   // About as a ride around a brain-planet (not with reduced motion: there the plain chapters).
   let journey = null;
-  if (!reduceMotion) try { journey = createJourney({ small: isSmall(), audio, root: aboutEl, onFinish: () => { track('ride_finish'); closeAbout('#p-ike'); }, onCollect: () => renderSkills() }); } catch (err) { console.error('ride unavailable, plain About instead', err); }
+  if (!reduceMotion) try { journey = createJourney({ small: isSmall(), audio, root: aboutEl, onFinish: () => { logEvent('ride_finish'); closeAbout('#p-ike'); }, onCollect: () => renderSkills() }); } catch (err) { console.error('ride unavailable, plain About instead', err); }
   if (journey) scene.add(journey.group);
   const veil = aboutEl.querySelector('.j-veil');
   const J_CUT = 0.42;            // About tween: before this the camera dives into the face, after it the ride
@@ -397,7 +397,7 @@ async function init() {
   const about = (aboutCtl = createAbout({ audio }));
   function openAbout() {
     if (aboutTarget === 1) return;
-    track('about_open');
+    logEvent('about_open');
     try { localStorage.setItem(MET_KEY, '1'); } catch { /* private mode */ }
     syncEnd();
     if (gameTarget === 1) stopGame();
@@ -436,7 +436,7 @@ async function init() {
   document.querySelectorAll('[data-open-about]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); openAbout(); }));
   closeBtn.addEventListener('click', () => closeAbout());
   // Skip the ride: straight to the projects (through the robot, like the finish).
-  $('#j-skip')?.addEventListener('click', () => { track('ride_skip'); closeAbout('#p-ike'); });
+  $('#j-skip')?.addEventListener('click', () => { logEvent('ride_skip'); closeAbout('#p-ike'); });
   addEventListener('keydown', (e) => {
     if (aboutTarget !== 1) return;
     if (e.key === 'Escape') closeAbout();
@@ -580,7 +580,7 @@ async function init() {
     if (gameTarget === 1) { const pt = boardPoint(); if (pt) ttt.click?.(pt); return; }
     if (seqT > CARD_SHOWN - 0.3 && robot.stage.visible) {   // the business card's links
       const url = robot.pickCardLink(ndc, camera);
-      if (url) { track('card_link', { url }); window.open(url, '_blank', 'noopener'); return; }
+      if (url) { logEvent('card_link', { url }); window.open(url, '_blank', 'noopener'); return; }
     }
     if (inspectTarget === 1) { closeInspect(); return; }
     if (cardHover) { openInspect(robot.held()); return; }
@@ -631,7 +631,7 @@ async function init() {
       g.ui.innerHTML = `<button type="button" class="btn btn-primary ttt-play">${g.play}</button>`;
       const copy = projectEls[g.k].querySelector('.copy');
       copy.insertBefore(g.ui, copy.querySelector('.peek'));
-      g.game = g.make({ audio, small: isSmall(), onResult: (result) => track('game_result', { game: g.id.slice(2), result }), onStatus: (text, ended) => {
+      g.game = g.make({ audio, small: isSmall(), onResult: (result) => logEvent('game_result', { game: g.id.slice(2), result }), onStatus: (text, ended) => {
         if (ttt !== g.game) return;
         // The old line blurs out, the new one comes in.
         clearTimeout(sayTimer);
@@ -686,7 +686,7 @@ async function init() {
     if (!g || gameOn()) return;
     if (inspectTarget === 1) closeInspect(true);
     ttt = g.game; tttUi = g.ui; TTT_K = g.k;
-    track('game_start', { game: g.id.slice(2) });
+    logEvent('game_start', { game: g.id.slice(2) });
     fitBoard(ttt);
     againBtn.textContent = g.again;
     measure();
@@ -744,7 +744,7 @@ async function init() {
   replayVeil.className = 'replay-veil';
   replayVeil.setAttribute('aria-hidden', 'true');
   document.body.appendChild(replayVeil);
-  $('#replay')?.addEventListener('click', () => { if (!replay && !reduceMotion) { track('replay'); replay = { phase: 'stow', v: 0 }; } else if (reduceMotion) { scrollTo(0, 0); } });
+  $('#replay')?.addEventListener('click', () => { if (!replay && !reduceMotion) { logEvent('replay'); replay = { phase: 'stow', v: 0 }; } else if (reduceMotion) { scrollTo(0, 0); } });
   function restartFromTop() {
     if (lenis) lenis.scrollTo(0, { immediate: true, force: true }); else scrollTo(0, 0);
     seqT = 0; pArm = -0.5; jump = null; pDisp = -1; fDisp = 0; glideGoal = null;
